@@ -17,7 +17,7 @@
 此模式只支持 iOS 模拟器，通过启动参数指定本地或远程 HTTP/HTTPS 测试论坛，不会覆盖普通 Debug 或正式版 App。普通 Debug、Release 始终使用正式站，忽略此参数。
 
 1. 在本机的 `yamibo-dicuz-plugins` 仓库启动论坛：`docker compose up --detach --build --wait`。确认 `http://127.0.0.1:8088/forum.php` 可访问；启动与测试账号说明见该仓库的 `README.md`。不要在 App 中使用正式站账号。
-2. 在 Xcode 中选择共享 Scheme `YamiboX-Local` 和 iOS 模拟器，在 Edit Scheme → Run → Arguments 中添加 `--forum-base-url` 和地址（例如 `http://127.0.0.1:8088`）。共享 Scheme 不预设地址。该 Scheme 使用 `Debug-Local`，安装为「Yamibo X 本地测试」（`com.arkalin.YamiboX.local`）。命令行构建见 [README](../../README.md#本地开发)。安装到模拟器的构建须保留签名；仅编译检查时可追加 `CODE_SIGNING_ALLOWED=NO`，不要安装该未签名产物，否则无法正常访问 Keychain。
+2. 在 Xcode 中选择共享 Scheme `YamiboX-Local` 和 iOS 模拟器，在 Edit Scheme → Run → Arguments 中添加 `--forum-base-url` 和地址（例如 `http://127.0.0.1:8088`）。共享 Scheme 不预设地址。该 Scheme 使用 `Debug-Local`，安装为「Yamibo X 本地测试」（`com.arkalin.YamiboX.local`）。命令行构建见 [README](../../README.md#本地开发)，安装到模拟器的构建须保留签名（仅纯编译检查时可用 `CODE_SIGNING_ALLOWED=NO`）。
 3. 使用测试论坛已有账号在 App 内手动登录。测试 App 的沙盒和 Keychain 账号服务均与其他版本分离。每次启动必须传入地址；从模拟器桌面冷启动只显示配置错误，不恢复上次地址，也不会清理数据或回退正式站。
 
 安装后也可用命令启动（重启前先用 `simctl terminate` 结束旧进程）：
@@ -85,13 +85,9 @@ xcrun simctl launch booted com.arkalin.YamiboX.local --forum-base-url http://127
 - 快速完成及完成前尚未获得后台授权时不留下排队申请；授权回调不能重新启动已结束队列。
 - 失败重试不重复累计前一请求的字节，已有图片缓存仍计入当前项进度。
 
-下载日志分类为 `downloads`，debug 日志包含轮次、项数、当前项比例及字节数，
-不记录下载标题和认证信息。普通传输进度只写内存，不应产生逐字节数据库写入。
-项目没有测试 target，本流程不新增单元测试或恢复 UI 测试宿主。
+下载日志分类为 `downloads`，debug 日志包含轮次、项数、当前项比例及字节数，不记录下载标题和认证信息。普通传输进度只写内存，不产生逐字节数据库写入。
 
-模拟器可能返回后台处理不可用，不能把“编译通过”或“前台下载成功”视为灵动岛验收通过。
-需分别记录模拟器上的下载/进度验证与系统实时活动验证结果；iOS 26 真机验收须另外明确授权，
-不得为绕过限制切换正式 App 或生产论坛。
+模拟器若返回后台处理不可用，仅记录模拟器下的下载/进度验证结果，将系统实时活动与 iOS 26 真机验收单列为未验证（如需真机验收需另行授权）。
 
 ## 阅读器与帖子页系统接力验证
 
@@ -102,8 +98,7 @@ xcrun simctl launch booted com.arkalin.YamiboX.local --forum-base-url http://127
 
 模拟器验证可以在调试器中检查当前窗口模型的 `handoffPublisher`，并构造 `NSUserActivity`
 注入 `YamiboStartupWindow.receiveHandoff(_:)` 接收回调：`userInfo` 的 `readingPosition`
-为 `YamiboHandoffPayload` 经 `encoded()` 生成的 `Data`，`continuationID` 为 UUID 字符串。
-活动类型必须与载荷类型相符。不要为此新增 URL Scheme、生产可用的测试启动参数或测试 target。
+为 `YamiboHandoffPayload` 经 `encoded()` 生成的 `Data`，`continuationID` 为 UUID 字符串，活动类型须与载荷类型相符。
 
 - 小说检查章节、文字偏移以及分页/滚动和不同字号下的恢复；漫画检查当前章节、内容分页及图片索引。
 - 帖子检查页码、可见楼层、只看楼主及倒序；接力到第一页或首图也必须覆盖接收端旧进度。
@@ -112,9 +107,7 @@ xcrun simctl launch booted com.arkalin.YamiboX.local --forum-base-url http://127
 - 检查错误版本、跨站、非法标识、非法数值范围和超大载荷不改变导航；有效载荷中的过期图片索引按当前内容收敛。
 - 活动不启用搜索、预测或公开索引。
 
-`webpageURL` 指向当前站点的原帖，保留页码、筛选和可用的楼层片段；浏览器回退不恢复原生文字/图片位置。
-模拟器中的载荷、回调和链接检查不等同于真实跨设备验收。系统接力入口、设备间传输及未安装 App
-时的浏览器回退需另行明确授权后验证，不得擅自使用真机、普通 App 或生产论坛。
+`webpageURL` 指向当前站点的原帖，保留页码、筛选和可用的楼层片段；浏览器回退不恢复原生文字/图片位置。系统接力入口、设备间传输及未安装 App 时的浏览器回退需在真机另行验证。
 
 ## 连接失败排查与限制
 

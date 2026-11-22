@@ -24,13 +24,13 @@ swift --version
 xcrun simctl list devices available
 ```
 
-选择的 Xcode、编译器版本与模拟器 runtime 是不同信息。最低部署目标为 iOS 18，不代表任意旧 Xcode 都能编译当前源码；较新的系统能力由对应 SDK 和运行时可用性控制。
+最低部署目标为 iOS 18，编译仍需基线版本的 Xcode（含对应 SDK 与 Swift 工具链）。
 
 ### Swift Package 依赖
 
 Xcode 工程引用仓库根目录的本地 Swift Package。`Package.swift` 定义 `YamiboXCore`、`YamiboXUI` 两个 library target 及资源，UI 单向依赖 Core。第三方依赖为 GRDB.swift、Kanna 和 Nuke，版本以清单为准。
 
-首次打开工程或执行构建时，Xcode/SwiftPM 会解析并下载依赖。需要 GitHub 网络访问，但不需要为项目安装 CocoaPods 或另建 workspace。不要为解决下载问题自行升级依赖、修改 package target 或改变语言模式。
+首次打开工程或执行构建时，Xcode/SwiftPM 会解析并下载依赖。需要 GitHub 网络访问，无需安装 CocoaPods 或另建 workspace。
 
 ## 准备本地论坛
 
@@ -52,9 +52,9 @@ App 仓库不包含 Discuz 服务端。现有本地论坛由独立的 [yamibo-di
    docker compose logs --tail 200 web local
    ```
 
-5. 使用服务端 README 提供的本地测试账号，或在本地论坛建立专用演示账号。不要使用正式站账号，也不要把演示内容发布到生产论坛。
+5. 使用服务端 README 提供的本地测试账号，或在本地论坛建立专用演示账号，勿使用正式站账号或向生产论坛发布演示内容。
 
-8088 是工作流默认端口，不是 App 的硬编码回退地址。服务不可达时先修复本地 Docker、端口或网络配置，不切换生产站继续验证。其他任务正在使用本地论坛时避免重置整个数据库，优先使用独立账号和帖子。
+8088 为测试工作流默认端口（非 App 硬编码回退）；服务不可达时先排查本地 Docker 与端口配置。其他任务正在使用本地论坛时避免重置整个数据库，优先使用独立账号和帖子。
 
 ## 在 Xcode 中运行
 
@@ -99,9 +99,7 @@ xcrun simctl install "$SIMULATOR_UDID" \
 
 ### 签名不能省略
 
-用于安装和交互验证的模拟器构建必须保留签名，以便 Keychain 正常工作。不要为绕过签名错误安装 `CODE_SIGNING_ALLOWED=NO` 的产物；先检查所选 Scheme、Xcode 签名配置与账号环境。
-
-`CODE_SIGNING_ALLOWED=NO` 仅适用于不安装、不运行的编译检查。编译成功的未签名产物不是后续交互验证的有效基础，需要重新签名构建。
+用于安装和交互验证的模拟器构建必须保留签名，以便 Keychain 正常工作。`CODE_SIGNING_ALLOWED=NO` 仅用于纯编译检查，不可用于安装与 Keychain 验证。
 
 ## 本地验证与 CI 的区别
 
@@ -111,16 +109,16 @@ xcrun simctl install "$SIMULATOR_UDID" \
 bash scripts/check-architecture.sh
 ```
 
-然后按改动影响范围选择 Local 构建和必要的模拟器操作，详见[验证指南](../tests/README.md)与[核心流程回归清单](../tests/regression-checklist.md)。当前 package 和工程没有测试 target，不使用旧项目的 `swift test` 或旧 UI 测试宿主替代验证；新增单元测试需要用户明确批准。
+然后按改动影响范围选择 Local 构建和必要的模拟器操作，详见[验证指南](../tests/README.md)与[核心流程回归清单](../tests/regression-checklist.md)。
 
-[Swift CI 工作流](../../.github/workflows/swift.yml)目前执行架构检查和 [Swift 注释减量检查](comment-ratchet.md)，自动选择可用 iPhone 模拟器，并使用 **`YamiboX` Scheme 与禁用签名的编译检查**。它不安装或运行 App，也不证明本地论坛、Keychain 或交互流程通过。这是现有 CI 事实，不是本地开发的 Scheme 选择规则；本地开发继续使用签名的 `YamiboX-Local`。
+[Swift CI 工作流](../../.github/workflows/swift.yml)执行架构检查和 [Swift 注释减量检查](comment-ratchet.md)，自动选择可用 iPhone 模拟器，并使用 `YamiboX` Scheme 执行禁用签名的编译检查。本地开发与交互仍使用签名的 `YamiboX-Local`。
 
 ## 常见环境问题
 
 | 现象 | 先检查什么 |
 | --- | --- |
 | `xcodebuild` 指向 Command Line Tools，或 SDK 不满足 | 用 `xcode-select -p` 与 `xcodebuild -version` 确认选中的完整 Xcode；在本机配置中选择正确的 Xcode |
-| package 下载失败 | GitHub 连通性、代理与 Xcode package 解析日志；不要通过更改锁定版本“修复”网络问题 |
+| package 下载失败 | 检查 GitHub 连通性、代理与 Xcode package 解析日志 |
 | destination 不存在 | 重新列出 `devices available`，检查 runtime 是否已安装，使用当前设备 UDID |
 | App 显示启动配置错误 | 核对 Local Scheme、本次参数和互斥规则；从桌面冷启动未传地址会出现该错误 |
 | Mac 能访问但 App 无法加载 | 确认实际安装的是 Local App、进程已按参数重新启动、Docker 端口未变化；再按启动参数文档排查 |
@@ -128,7 +126,7 @@ bash scripts/check-architecture.sh
 | Keychain 登录或凭据保存异常 | 确认安装产物保留签名、bundle ID 为 Local、没有误装编译检查产物 |
 | 数据突然清空 | 检查是否首次绑定或切换了测试站身份；与单纯切换登录账号区分 |
 | 图片太小，无法判断漫画缩放 | 现有 REST fixture 包含 8×8 像素附件，使用实际尺寸的原创或获许可本地图片 |
-| 快捷指令、后台唤醒或系统实时活动未出现 | 先检查 Local 环境限制及系统授权；模拟器和前台成功不能替代真实系统能力验收 |
+| 快捷指令、后台唤醒或系统实时活动未出现 | 检查 Local 环境限制及系统授权；后台能力需在实机环境确认 |
 
 问题记录应包含 App 版本、Scheme、Xcode/系统版本、站点地址、复现步骤和脱敏日志。不要把 Cookie、密码或完整用户私信提交到仓库或 Issue。
 

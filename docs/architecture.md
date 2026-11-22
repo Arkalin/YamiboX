@@ -19,7 +19,7 @@ flowchart TD
 
 箭头表示依赖。Core 不反向依赖 UI。`Reader`、`Forum`、`Library` 等是同一 target 内的功能目录，不是独立 Swift module，也没有各自的编译准入。
 
-[阅读器模块边界提案](../openspec/changes/enforce-reader-module-boundaries/proposal.md)描述了七个源码 targets 的未来布局；它不是当前实现，不能据此使用不存在的 `YamiboXReader` target 或宣称阅读器已经完全隔离。
+[阅读器模块边界提案](../openspec/changes/enforce-reader-module-boundaries/proposal.md)描述了七个源码 targets 的未来布局，尚未实施。
 
 ## Core：数据与业务流程
 
@@ -94,7 +94,7 @@ bash scripts/check-architecture.sh
 - 账号 Application 不直接解析 HTML 或发出具体传输请求；收藏更新、漫画目录读取通过其能力契约。
 - 小说 Application 不调用 Like Store/解析器；Like Application 不依赖小说具体 projection Store。
 
-这些检查不是 Swift 符号依赖图，也不穷尽同一 target 内的跨功能调用。脚本通过只能证明已列出的源码约束没有命中，不能证明目录独立、业务正确、资源完整或界面可用。修改共享边界时仍需审查依赖，按[验证指南](tests/README.md)执行适当的 Local 构建与交互验证。当前 package 没有测试 target，不以旧 `swift test` 流程代替验证。
+该脚本仅检查上述导入与已知跨功能依赖，不覆盖同一 target 内的所有调用；修改共享边界时仍需结合代码审查与[验证指南](tests/README.md)验证。
 
 ## 技术专题
 
@@ -103,5 +103,3 @@ bash scripts/check-architecture.sh
 - [持久化、作品身份与迁移](architecture/persistence-and-identity.md)：存储归属、身份协调与版本边界。
 - [下载、缓存与封面存储](architecture/downloads-and-storage.md)：离线数据、技术缓存、清理和后台能力。
 - [编辑器与草稿设计](architecture/forum-editor.md)：文档模型、可视投影与提交边界。
-
-本总览保留长期职责与维护入口，不记录逐次修复经过、临时日志路径或某次历史验收结果。

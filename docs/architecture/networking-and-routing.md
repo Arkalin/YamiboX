@@ -1,10 +1,10 @@
 # 论坛接入、认证与路由
 
-本文描述当前代码中的论坛 HTTP 传输、页面解析和原生／网页导航边界。开发和交互验证仅使用 `YamiboX-Local` 与本地论坛；环境准备见[本地开发入门](../development/local-development.md)，参数以[测试 App 启动参数](../tests/launch-arguments.md)为准。
+本文描述当前代码中的论坛 HTTP 传输、页面解析和原生／网页导航边界。开发与测试环境见[本地开发入门](../development/local-development.md)和[测试 App 启动参数](../tests/launch-arguments.md)。
 
 ## 1. 接入方式与职责
 
-App 的论坛接入主要是读取 Discuz HTML、提取页面模型，以及提交 Discuz 表单或操作链接；不能把本地测试站的开发插件接口当作 App 的统一 REST API。图片、附件和部分操作响应也不一定是 HTML。
+App 的论坛接入主要是读取 Discuz HTML、提取页面模型，以及提交 Discuz 表单或操作链接（不以本地测试站的开发插件接口作为通用 REST API）。图片、附件和部分操作响应也不一定是 HTML。
 
 ```text
 用户操作／业务 workflow
@@ -37,15 +37,15 @@ Core 维护网络与页面语义，UI 维护 WebKit 和系统 URL 打开方式�
 
 `YamiboForumEnvironment.launchConfiguration` 仅在模拟器构建且 Info.plist 声明 `localSimulator` 时解析启动 URL。缺失、重复、格式错误或生产域名参数返回配置错误，不默默切换至生产站。应用装配接受配置后才可访问 `current`。
 
-本地环境按 **host、scheme、有效端口** 判断论坛同源；显式默认端口与隐式默认端口等价。生产环境的论坛 host 和站点子域判断具有不同范围，不能用 `isForumHost`、`isForumURL`、`isYamiboHost` 互相替代。论坛页面另要求 HTTP(S)、无 URL 用户名和密码；生产论坛页面还限制端口。
+本地环境按 **host、scheme、有效端口** 判断论坛同源；显式默认端口与隐式默认端口等价。生产环境的论坛 host 和站点子域判断具有不同范围，`isForumHost`、`isForumURL`、`isYamiboHost` 各自对应不同校验级别，不能互相替代。论坛页面另要求 HTTP(S)、无 URL 用户名和密码；生产论坛页面还限制端口。
 
-环境同时选择独立的账号 Keychain service 和后台下载标识。Local App 需要每次启动显式配置 URL，且不支持依赖无参数后台重新启动的工作流。这是开发环境边界，不是给普通 App 添加本地地址回退。
+环境同时选择独立的账号 Keychain service 和后台下载标识。Local App 需要每次启动显式配置 URL，且不支持依赖无参数后台重新启动的工作流。
 
 ### Cookie 与请求凭据
 
 `YamiboRequestCredentials` 是 Cookie 数组与 User-Agent 的值快照。`YamiboCookie` 保留 domain、path、Secure、HttpOnly、SameSite、过期时间和采集时间；同一 `domain|path|name` 采用较新采集值，随后稳定排序。
 
-出站 Cookie 逐条检查有效期、域名、路径和 HTTPS 要求，按较长路径优先组合请求头。持久化 SameSite 属性不等于 `URLSession` 中实现了浏览器完整的 SameSite 行为。旧字符串 Cookie 转换会丢弃 WAF Cookie，避免把缺失过期信息的旧通行凭据恢复成长期会话。
+出站 Cookie 逐条检查有效期、域名、路径和 HTTPS 要求，按较长路径优先组合请求头（`URLSession` 中不依赖系统自动实现完整 SameSite 语义）。旧字符串 Cookie 转换会丢弃 WAF Cookie，避免把缺失过期信息的旧通行凭据恢复成长期会话。
 
 显式论坛 Cookie 头只能发往所选精确 origin。系统 Cookie 匹配不包含端口，因此普通本地请求关闭自动 Cookie 处理；只有隔离登录流程的私有 ephemeral cookie jar，且请求仍属论坛 origin 时，才允许自动接收和携带 Cookie。生产默认 session 并非统一无 Cookie 存储，业务可显式传入 `handlesCookies: false`；受控论坛适配器在跨 origin 跳转前拒绝跟随。
 
@@ -60,21 +60,21 @@ Core 维护网络与页面语义，UI 维护 WebKit 和系统 URL 打开方式�
 
 ## 3. URL、重定向与响应分类
 
-### 重定向不是普通页面跳转
+### 重定向准入与确认
 
-公共 session 的本地重定向保护拒绝由已配置论坛 origin 跳至其他 origin。它不等于 App 所有网络访问都被限制到论坛，外部 URL、图片和其他服务仍有自己的调用方策略。
+公共 session 的本地重定向保护仅拒绝由已配置论坛 origin 跳至其他 origin（外部 URL、图片和其他服务仍按各自调用方策略访问）。
 
-`ForumPageClient` 的 delegate 进一步限制自动跟随：目标必须是论坛页面、使用环境的 base scheme、不触发操作确认，且新请求为 GET。被拒绝的 301／302／303／307／308 响应，若 `Location` 是无用户名密码的 HTTP(S) URL，则转换为 `continuationURL`，由界面显式提供继续入口，而不是偷偷加载。
+`ForumPageClient` 的 delegate 进一步限制自动跟随：目标必须是论坛页面、使用环境的 base scheme、不触发操作确认，且新请求为 GET。被拒绝的 301／302／303／307／308 响应，若 `Location` 是无用户名密码的 HTTP(S) URL，则转换为 `continuationURL`，由界面显式提供继续入口。
 
-Discuz 的 GET 链接也可能改写状态。`ForumWebPagePolicy.requiresConfirmationToLoad` 检查提交参数、`formhash`、重复操作参数及未知动作等；`ForumPageRepository.fetchPage` 默认拒绝未确认的此类请求。出现页面、预览或普通重试不能代替用户确认。增加动作类型时须同步检查路由、加载与重放规则，不能仅以 GET 判断只读。
+Discuz 的 GET 链接也可能改写状态。`ForumWebPagePolicy.requiresConfirmationToLoad` 检查提交参数、`formhash`、重复操作参数及未知动作等；`ForumPageRepository.fetchPage` 默认拒绝未确认的此类请求。增加动作类型时须同步检查路由、加载与重放规则，不以 GET 默认只读。
 
 ### HTTP 与响应体
 
-`YamiboHTTPResponse.decodeHTML` 要求 2xx；401 映射为 `notAuthenticated`，其他非 2xx 保留状态码。内容仅尝试 UTF-8 和 Foundation 的 `.unicode` 解码，不是完整字符集自动探测。无法解码与空白 HTML 分别为 `unreadableBody`、`emptyHTML`。
+`YamiboHTTPResponse.decodeHTML` 要求 2xx；401 映射为 `notAuthenticated`，其他非 2xx 保留状态码。内容仅尝试 UTF-8 和 Foundation 的 `.unicode` 解码，无法解码与空白 HTML 分别为 `unreadableBody`、`emptyHTML`。
 
-`ForumPageClient` 同时使用 MIME、`Content-Disposition`、路径扩展和最多 512 字节的正文前缀识别文件。HTML/XML 错误正文不能仅因附件 header 被当作下载成功；上传接口的数字或 JSON 文本也不自动成为文件。被识别的成功文件响应上限为 **50 MiB**，传输时设正文限制，解码后再次检查；该值不是所有下载模块共享的全局上限。文件进度按每次 URLSession task 计数，WAF 重试会重新观察，不能累计两次响应作为同一个文件。
+`ForumPageClient` 同时使用 MIME、`Content-Disposition`、路径扩展和最多 512 字节的正文前缀识别文件。HTML/XML 错误正文以及上传接口的数字或 JSON 文本不按文件处理。被识别的成功文件响应上限为 **50 MiB**，传输时设正文限制，解码后再次检查（仅适用于 `ForumPageClient` 及论坛受控附件路径）。文件进度按每次 URLSession task 计数，WAF 重试会重新观察，避免两次响应累加。
 
-表单及上传字段、必填项、token 与附件大小另由 Forum 仓储验证；详见[编辑器与草稿设计](forum-editor.md)。网络层看到 2xx 不表示发帖、收藏或其他动作已被服务端接受，最终须解析业务成功／失败结果。
+表单及上传字段、必填项、token 与附件大小另由 Forum 仓储验证；详见[编辑器与草稿设计](forum-editor.md)。表单和动作请求除 HTTP 2xx 外，最终以业务成功／失败结果解析为准。
 
 源码入口：[页面准入与操作确认](../../Sources/YamiboXCore/Forum/Domain/ForumWebPagePolicy.swift)、[HTTP 解码](../../Sources/YamiboXCore/Infrastructure/Networking/YamiboHTTPResponse.swift)。
 
@@ -126,28 +126,28 @@ WebKit 的原响应载入语义见 Apple 的 [`loadSimulatedRequest(_:response:r
 
 data 和 Nuke 的网络回调只向本次 attempt 的 `ForumResponseState` 记录真实 metrics；执行器在传输成功后统一按原子 generation 合并防护会话，交付结果前仍检查取消及会话代次。仅全链路精确论坛 origin 的最终新鲜网络响应可续存，不从缓存或 304 重新计算 `Max-Age`。普通持久化失败不把已完成读取变成失败，取消及会话失效仍传播。初次传输在相同 UA／generation 内合并最新 WAF 状态，不替换账号 Cookie。签到页读取及结果复查忽略本地 HTTP 缓存。
 
-签到仓储只调用 `checkInPage`、`checkInSubmission`、`checkInPromotion` 路由，不再合并 Cookie。推广路由的去认证策略由请求定义和客户端执行，不能带入账号凭据。登录 Cookie jar 的整合由 `ForumSessionCookieJar` 负责；登录业务仍负责身份核验，但不理解防护供应商。恢复失败作为终态错误返回，业务通过通用 `NetworkFailureRecovery` 判断能否使用缓存或必须停止，不自行开启第二轮 WAF 重试／浏览器回退。透明恢复不等于隐藏失败或自动重复写操作。
+签到仓储只调用 `checkInPage`、`checkInSubmission`、`checkInPromotion` 路由，不再合并 Cookie。推广路由的去认证策略由请求定义和客户端执行，不能带入账号凭据。登录 Cookie jar 的整合由 `ForumSessionCookieJar` 负责；登录业务仍负责身份核验，但不理解防护供应商。恢复失败作为终态错误返回，业务通过通用 `NetworkFailureRecovery` 判断能否使用缓存或必须停止，不自行开启第二轮 WAF 重试／浏览器回退。
 
-取得通行凭据要求对应供应商的 `nox_jst_v1` 或 `acw_sc__v2` 适用于受阻 URL、剩余有效期超过 60 秒，并且指纹或到期时间相对受阻请求发生更新；阿里云值还必须符合已观察到的 40 位十六进制格式。Cookie 的域、路径、Secure 和原始到期时间按 WebKit 返回值保留，不延长一小时有效期或转成无期限会话 Cookie。更新 Cookie 仅允许进入重放阶段，不证明服务端已接受：原生重放仍经过同一分类器，再次挑战即 `replayExhausted`；签到成功还需业务页解析及既有提交结果核验。不将普通 200、跟踪 Cookie 或另一供应商的凭据当作挑战完成。阿里云字段定义见[边缘防护 Cookie 说明](https://help.aliyun.com/en/edge-security-acceleration/esa/support/http-header)及 [JavaScript 验证参数](https://www.alibabacloud.com/help/en/edge-security-acceleration/dcdn/user-guide/overview-of-waf)。
+取得通行凭据要求对应供应商的 `nox_jst_v1` 或 `acw_sc__v2` 适用于受阻 URL、剩余有效期超过 60 秒，并且指纹或到期时间相对受阻请求发生更新；阿里云值还必须符合已观察到的 40 位十六进制格式。Cookie 的域、路径、Secure 和原始到期时间按 WebKit 返回值保留，不延长一小时有效期或转成无期限会话 Cookie。更新 Cookie 后原生重放仍经过同一分类器，再次挑战即 `replayExhausted`；签到成功还需业务页解析及既有提交结果核验。阿里云字段定义见[边缘防护 Cookie 说明](https://help.aliyun.com/en/edge-security-acceleration/esa/support/http-header)及 [JavaScript 验证参数](https://www.alibabacloud.com/help/en/edge-security-acceleration/dcdn/user-guide/overview-of-waf)。
 
-2026-11-14 经用户授权的正式站只读排查，确认旧代码未续存上述两个会话 Cookie；修复后实际读取保留有效状态且不改认证和 UA。但携带两者的请求仍出现百度 NOX 405（脚本 `nox_20260413.js`、`gangplank_20251103.js`），因此会话续存修复不等于 WAF 恢复成功。受阻原生请求与验证器的独立导航出现 405／200 分歧，旧流程没有取得新的 `nox_jst_v1`；挑战文档交接修正该假设，不意味着站点全面迁移到另一种 WAF。具体只读闭环与保留边界见[验收记录](../tests/waf-recovery-regression.md)。
+2026-11-14 正式站只读排查确认旧代码未续存上述两个会话 Cookie；修复后读取保留了有效状态，但携带两者的请求仍可能出现百度 NOX 405（脚本 `nox_20260413.js`、`gangplank_20251103.js`），原因为旧流程独立导航未获取新的 `nox_jst_v1`，改为挑战文档交接后完成闭环（具体见[验收记录](../tests/waf-recovery-regression.md)）。
 
 ### 图片、下载与网页边界
 
-Nuke 的原始数据缓存键保持不变，流式 loader 必须携带执行器发出的 attempt；缺失 attempt 的缓存请求只能失败，不能退回不受控网络 loader。405 和识别出的 2xx/403 HTML 挑战字节不会进入成功缓存；非挑战的成功内容在有界检查后继续交付。图片失败注册表保留原 operation、单次预算、lease 和真实挑战供应商／指纹，但不保留可执行文档；同会话对应供应商的新 clearance 只向有效、未重放的失败图发布一次 revision。通知先于 UI 失败时仍能消费，成功图、全局 epoch、阅读会话身份与阅读位置不因 WAF 变化重置。
+Nuke 的原始数据缓存键保持不变，流式 loader 必须携带执行器发出的 attempt；缺失 attempt 的缓存请求直接失败，不退回不受控网络 loader。405 和识别出的 2xx/403 HTML 挑战字节不会进入成功缓存；非挑战的成功内容在有界检查后继续交付。图片失败注册表保留原 operation、单次预算、lease 和真实挑战供应商／指纹，但不保留可执行文档；同会话对应供应商的新 clearance 只向有效、未重放的失败图发布一次 revision。通知先于 UI 失败时仍能消费，成功图、全局 epoch、阅读会话身份与阅读位置不因 WAF 变化重置。
 
-下载适配器声明后台 URLSession 不具备逐跳否决能力。论坛下载改用受控 data 传输，保留进度、取消与 50 MiB 限制；仅无 Cookie、Authorization、Referer 的外部公开图片允许系统后台下载。后台 pending 保留 operation/scope/generation/attempt，完成文件与实际 metrics 在终态交付前汇合；无可信 pending 的重连任务取消，持久队列仍保留并等待用户继续。不能声称后台任务在不可观察的第二跳提前拦截。具体限制见[下载与存储](downloads-and-storage.md)。
+下载适配器声明后台 URLSession 不具备逐跳否决能力。论坛下载改用受控 data 传输，保留进度、取消与 50 MiB 限制；仅无 Cookie、Authorization、Referer 的外部公开图片允许系统后台下载。后台 pending 保留 operation/scope/generation/attempt，完成文件与实际 metrics 在终态交付前汇合；无可信 pending 的重连任务取消，持久队列仍保留并等待用户继续。具体限制见[下载与存储](downloads-and-storage.md)。
 
 `ForumWebWAFBridge` 接管用户已经打开的网页或登录页的**可观察**主框架挑战，保留一次导航恢复预算；验证器自身不经过该桥接，避免递归。WAF-only 同步只写通行 Cookie，不删除／重新种入认证 Cookie，也不 reload 成功网页；否则导航重放可能落在认证 Cookie 的删除与重写之间。普通 Cookie 同身份更新由 WebKit 原子替换，不先删除。
 
-WebKit 内部子资源仍由所属 Cookie store 管理，不能宣称这是对每条内部资源的原生拦截。由于 Cookie 按域而非端口匹配，`ForumWebCookieBoundary` 在首个导航放行前安装内容规则：对可能携带论坛 Cookie 的根域及子域请求禁止 Cookie，仅为精确论坛 origin 放行。不同端口的图片／脚本可继续加载但不发送论坛凭据；其他站点自身 Cookie 不受此规则影响。显式登录、普通浏览器和隔离验证器共用此边界，编译规则失败则不放行请求。规则使用 WebKit 官方的 [`block-cookies` 与 `ignore-previous-rules`](https://webkit.org/blog/3476/content-blockers-first-look/) 语义，不依赖导航 delegate 观察子资源。普通浏览器使用非持久 jar，通过 scoped 会话同步；账号转换停止旧导航与恢复。
+WebKit 内部子资源由所属 Cookie store 管理。由于 Cookie 按域而非端口匹配，`ForumWebCookieBoundary` 在首个导航放行前安装内容规则：对可能携带论坛 Cookie 的根域及子域请求禁止 Cookie，仅为精确论坛 origin 放行。不同端口的图片／脚本可继续加载但不发送论坛凭据；其他站点自身 Cookie 不受此规则影响。显式登录、普通浏览器和隔离验证器共用此边界，编译规则失败则不放行请求。规则使用 WebKit 官方的 [`block-cookies` 与 `ignore-previous-rules`](https://webkit.org/blog/3476/content-blockers-first-look/) 语义，不依赖导航 delegate 观察子资源。普通浏览器使用非持久 jar，通过 scoped 会话同步；账号转换停止旧导航与恢复。
 
 ### 诊断与准入
 
 `networking` 日志使用公开的随机 operation/scope/generation/flight ID 关联 attempt、challenge、join 和 terminal，不输出 Cookie、口令、挑战全文或可复用凭据。既有 HTTP 诊断继续由 `NetworkLogRecorder` 脱敏记录。
 静默验证结束时，`verifierResources=released` 同时记录最后的导航阶段（`navigationStage`）和已观察到的最近一次主框架 HTTP 状态（`lastMainFrameHTTP`，尚未观察到则为 `none`）。可用同一 `flight` 对照终态，区分未收到验证页响应和收到响应但仍未恢复。
 
-`bash scripts/check-architecture.sh` 按确切文件登记四个原生创建边界、两项外部服务以及网页／静默验证 WebKit 创建点。新增适配器须先说明用途、来源限制、能力、预算及生命周期，再添加精确文件登记；禁止用目录通配放开新网络入口。CI 沿用同一命令。扫描是文本准入而非完整 Swift 数据流证明，不能发现所有别名、动态调用或语义上的错误重放；仍需要代码审查和本地行为验收。负例必须留在临时源码副本，不进入正式源码或测试 target。
+`bash scripts/check-architecture.sh` 按确切文件登记四个原生创建边界、两项外部服务以及网页／静默验证 WebKit 创建点。新增适配器须先说明用途、来源限制、能力、预算及生命周期，再添加精确文件登记；禁止用目录通配放开新网络入口。CI 沿用同一命令。脚本扫描只覆盖登记入口的文本准入，仍需配合代码审查和本地行为验收。
 准入同时禁止网络层之外直接使用 `ForumRequestPolicy`／`ForumReplayPolicy`，禁止业务直接判断 WAF 错误或操作 WAF Cookie；供应商实现只能由共享 WAF 层及 Cookie 分类入口访问。传输适配器与会话存储的例外按确切文件登记。
 
 源码入口：[执行器](../../Sources/YamiboXCore/Infrastructure/Networking/ForumWAF/ForumRequestExecutor.swift)、[恢复协调器](../../Sources/YamiboXCore/Infrastructure/Networking/ForumWAF/ForumWAFRecoveryCoordinator.swift)、[平台验证器](../../Sources/YamiboXUI/Platform/WebKit/WebKitSilentForumVerifier.swift)、[验收记录](../tests/waf-recovery-regression.md)。
@@ -182,13 +182,13 @@ WebKit Cookie 异步读取、设置和删除统一通过 `Platform/WebKit` 桥�
 
 `Infrastructure/HTML` 提供 Kanna DOM 适配、文本与 URL 提取、Discuz 页面可读性检查；业务 Data 层拥有页面选择器和结果模型。DOM 解析与访问在解析过程内完成，不把 Kanna 节点交给 UI 或跨并发任务共享。URL 身份提取应复用 `YamiboForumURLIdentity`，不能在不同解析器间不断复制博客、板块、帖子 ID 正则。
 
-页面可读性检查会把 200 响应中的登录表单／提示识别为 `notAuthenticated`，把已知防灌水、无权限和不存在提示识别为 `floodControl`。后者是历史命名下的合并分类，不表示服务端一定发生请求频率限制。该检查依赖已知文案与结构，也不是任意 Discuz 模板的完整识别器。
+页面可读性检查会把 200 响应中的登录表单／提示识别为 `notAuthenticated`，把已知防灌水、无权限和不存在提示识别为 `floodControl`（历史合并分类，依赖已知文案与结构）。
 
 **空列表与解析失败必须按页面结构区分：**
 
 - 首页须包含有效板块，否则解析失败；搜索页的 `.threadlist_box` 存在而结果为空是合法无结果。
 - 标签页使用桌面模板和专用 User-Agent，须先通过标题／列表容器结构检查；不存在的标签可以返回空页，关闭标签的消息页不能伪装为无结果。
-- 分页解析保留模板区别：论坛模板取分页文本中的总数，用户空间／博客／标签兼容链接页码，并避免末页总数低于当前页。`nil` 分页不等于任意深链页都是单页数据；标签深链缺失分页时仓储回到第 1 页解析，不凭请求页号编造总页数。
+- 分页解析保留模板区别：论坛模板取分页文本中的总数，用户空间／博客／标签兼容链接页码，并避免末页总数低于当前页。标签深链缺失分页时仓储回到第 1 页解析，不凭请求页号编造总页数。
 
 默认请求传播取消；`.completeStartedRequest` 则让已开始的网络工作通过独立 task 完成。论坛首页、板块、部分用户空间与博客采用后者，以完成有效响应及相关存储；搜索和标签采用传播取消并在解析前检查。页面仍要用自己的请求身份防止过期结果替换新查询，缓存写入仍要遵守账号代次。
 
@@ -210,15 +210,13 @@ WebKit Cookie 异步读取、设置和删除统一通过 `Platform/WebKit` 桥�
 
 ## 8. 修改此层时的验证重点
 
-按实际影响选择以下场景，不默认新增单元测试。构建与交互均遵守 Local App 约定；标签专项步骤见[标签页回归](../tests/forum-tags.md)。
+标签专项步骤见[标签页回归](../tests/forum-tags.md)，环境与证据边界见[验证指南](../tests/README.md)：
 
 - **凭据与账号**：Cookie 的 domain／path／Secure／到期筛选；同 host 不同端口的本地请求；隔离登录成功后原生首屏认证；请求或 Cookie 同步期间切换账号。
 - **重定向与动作**：同源只读重定向、站外继续链接、POST／token GET 的确认与不重放；新增业务直接调用公共客户端时单独审查默认重放策略。
 - **响应分类**：401、非 2xx、空白与不可解码正文；带附件 header 的 HTML 错误；真正文件、下载进度、大小上限和上传文本结果。
-- **WAF**：普通 405 不误判、不可用验证器有界失败、并发恢复、取消、仅刷新 clearance、一次重试仍失败，以及动作不自动重复提交。本地站不能真实复现的挑战必须注明未验证，不转向生产站测试。
+- **WAF**：普通 405 不误判、不可用验证器有界失败、并发恢复、取消、仅刷新 clearance、一次重试仍失败，以及动作不自动重复提交（本地站未复现的挑战注明未验证）。
 - **图片 WAF**：多图自重定向共享一次验证、单次 302 正常通过、仅正文标识的 405、验证取消后新 clearance 定向恢复、成功页不重新请求，以及验证后仍自重定向的图片停止重试。挑战正文不得进入图片缓存；分页与滚动模式均需检查失败恢复。
 - **路由**：静态／query 帖子链接、`findpost`、页码与锚点、单次阅读覆盖、智能漫画开关、登录和网页回退循环、网页登录后首次原生请求。
 - **解析与取消**：正常空搜索、缺失结构、标签空页／关闭页／深链、各模板末页；快速切换查询或页面后没有旧结果覆盖与跨账号缓存污染。
 - **Docker 资源**：UCenter 头像主机适配及 query 保留，正常附件仍由本地服务器权限决定。
-
-这份清单是验证方法，不代表以上场景在每次文档更新时都已执行或全部通过。

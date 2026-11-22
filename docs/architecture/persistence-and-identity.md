@@ -1,6 +1,6 @@
 # 持久化、作品身份与迁移
 
-本页说明当前本地存储归属、业务身份和升级边界。持久化基础设施负责连接池、迁移注册与公共工具；业务 Store、表和合并规则由各功能拥有。不是每个功能目录都对应一个独立 Swift 模块。
+本页说明当前本地存储归属、业务身份和升级边界。持久化基础设施负责连接池、迁移注册与公共工具；业务 Store、表和合并规则由各功能拥有。
 
 ## 存储归属
 
@@ -17,7 +17,7 @@ AppContext 打开并传入同一个 `DatabasePool`，数据库默认位于 `Libr
 
 离线内容默认在 Application Support 的 `downloads` 下，并为该目录设置排除备份；其他用户资料与缓存的备份策略不能由此类推。封面索引与偏好在数据库，原图由 `ContentCoverImageStore` 持久保存，不属于普通图片缓存。详见 [下载、缓存与封面存储](downloads-and-storage.md)。
 
-默认多数业务 Store 属于 App 安装级共享数据，不按论坛 UID 分库。草稿有明确的 `account_uid`；会话、账号缓存和远端同步有各自的账号作用域。不要仅因为 Store 被账号依赖包引用，就将其数据描述为“该账号私有”。相关转换见 [账号生命周期](account-lifecycle.md)。
+默认多数业务 Store 属于 App 安装级共享数据，不按论坛 UID 分库。草稿有明确的 `account_uid`；会话、账号缓存和远端同步有各自的账号作用域。相关转换见 [账号生命周期](account-lifecycle.md)。
 
 ## 读写、错误与通知
 
@@ -25,8 +25,8 @@ AppContext 打开并传入同一个 `DatabasePool`，数据库默认位于 `Libr
 - 收藏变更通过 `FavoriteLibraryStore.update` 在同一事务内读取最新文档、转换并保存，不提供先加载旧快照再整库保存的公开写入路径。
 - 设置字段修改使用 `SettingsStore.update`，actor 内连续完成读取、修改与保存；整快照 `save` 只用于确实需要替换全部设置的场景。
 - 事务成功后才发布失效通知。`StoreWriteTransaction` 提供公共写入边界与错误封装，SQL、去重和是否通知仍属于业务 Store。
-- `changes()` 是本 Store 实例的无负载多播失效信号，每个订阅者都有独立的有界缓冲，收到后重新读取当前状态。需要注册协作状态时，使用实例自身的 `changeID`，不把它作为事件内容、逐条变更日志、业务主键或数据版本。
-- 数据库与文件系统不共享一个原子事务。文件导入、索引提交、引用回收与失败补偿必须按所属 Store 的顺序执行，不能声称一次删除能跨所有介质回滚。
+- `changes()` 是本 Store 实例的无负载多播失效信号，每个订阅者都有独立的有界缓冲，收到后重新读取当前状态。需要注册协作状态时，使用实例自身的 `changeID`（不表示事件内容、变更日志、业务主键或数据版本）。
+- 数据库与文件系统不共享跨介质原子事务，文件导入、索引提交、引用回收与失败补偿按所属 Store 的顺序执行。
 
 草稿另外使用数据库 generation、revision 和删除墓碑：迟到保存必须检查代次和预期 revision，账号不匹配、已删除与并发冲突分别处理。不能靠内存 actor 状态替代持久化冲突检查，因为另一个 Store 实例也可能写入同一数据库。
 
@@ -46,7 +46,7 @@ AppContext 打开并传入同一个 `DatabasePool`，数据库默认位于 `Libr
 | `FavoriteContentTarget` | 进度与浏览历史 | 普通帖、小说帖、目录级漫画 `mangaTitle`、单帖漫画 `mangaThread` |
 | `FavoriteItemTarget` | 收藏条目 | 仅普通帖、小说帖、单帖漫画，不能构造目录级 `mangaTitle` 收藏 |
 
-这些类型可以通过领域适配转换，但不应为了名字相近合并成一个万能枚举。`FavoriteContentTarget` 的历史公开名称和编码保留，并不表示由收藏功能拥有。
+这些类型可以通过领域适配转换，不合并成单个万能枚举。`FavoriteContentTarget` 仅在历史名称和编码上保留前缀，由阅读进度与历史模块使用。
 
 普通/小说帖使用 `thread:normal:<tid>`、`thread:novel:<tid>`；单帖漫画收藏与进度都使用 `manga-thread:<tid>` 以便精确匹配；目录级进度使用 `manga-title:<directory-id>`。展示标题不构成当前稳定身份，修改名称不应产生一条新进度或让旧书签失联。
 
@@ -58,7 +58,7 @@ AppContext 打开并传入同一个 `DatabasePool`，数据库默认位于 `Libr
 
 共享注册表包含身份、名称/旧收藏别名和重定向。目录缓存清理保留注册表，使进度、喜欢、书签、封面和离线引用在目录暂时不存在时仍能解析。
 
-旧引用解析优先使用章节 tid 与不透明身份证据。证据冲突或存在多个候选时保留未解析状态，不能强行绑定到当前同名目录。注册表快照只暴露能唯一解析的别名；有证据并不意味着仅凭标题就可以合并两个目录。
+旧引用解析优先使用章节 tid 与不透明身份证据。证据冲突或存在多个候选时保留未解析状态，不按标题强行绑定到同名目录；注册表快照只暴露可唯一解析的别名。
 
 显式合并或远端身份批次导入经过以下边界：
 
@@ -70,23 +70,23 @@ AppContext 打开并传入同一个 `DatabasePool`，数据库默认位于 `Libr
 
 业务冲突处理仍由所属适配器决定，例如目标封面的保留、下载冲突选择、书签位置去重及删除状态的最新时间合并。公共协调层不遍历任意业务 JSON 来猜测所有字段。
 
-身份快照的别名/重定向与目录的 `content_identity_ids_json` 也不同：后者记录已合并内容的来源，不能仅因重定向存在就认定对应章节内容已经合并。异步刷新在提交时重读规范身份和当前权威标题，避免用旧快照恢复合并前目录或撤销用户重命名。
+身份快照的别名/重定向与目录的 `content_identity_ids_json` 职责不同：后者记录已合并内容的来源，不凭重定向存在就认定章节内容已合并。异步刷新在提交时重读规范身份和当前权威标题，避免用旧快照恢复合并前目录或撤销用户重命名。
 
 ## 历史迁移与旧格式兼容
 
-迁移链的注册入口是 `YamiboDatabase.migrate`。各 `DatabaseSchemaModule` 拥有建表、演进和清理；跨业务漫画身份迁移在业务初始 Schema 之后执行，下载改名再接在冻结身份迁移之后。已发布 ID 和顺序是升级契约，不是可以随意整理的字符串列表。
+迁移链的注册入口是 `YamiboDatabase.migrate`。各 `DatabaseSchemaModule` 拥有建表、演进和清理；跨业务漫画身份迁移在业务初始 Schema 之后执行，下载改名再接在冻结身份迁移之后。已发布 ID 和顺序属于升级契约。
 
 必须保留以下版本边界：
 
 - `manga-identity.v1`、`manga-identity.v2.content-provenance`、`manga-identity.v3.pending-tombstones` 使用 `MangaIdentityMigrationV1` 中冻结的身份算法、规则、SQL 和 DTO，不依赖当前业务模型或运行时 remapping。
-- 冻结 schema-1 页面解码器用于历史下载内容冲突比较，不能替换为最新帖子页/阅读投影模型，也不能按“重复模型”删掉。
+- 冻结 schema-1 页面解码器用于历史下载内容冲突比较，不能替换为最新帖子页/阅读投影模型。
 - 未携带身份注册表的旧 WebDAV JSON 使用冻结的 `MangaIdentityLegacyJSONV1`；当前 participant 提供类型化规范化器与章节证据，不把新增字段塞进旧通用兼容遍历器。
-- `history.v3.webdav` 固定使用 V1 历史合并规则和保留上限。新的运行时策略不能隐式改变一次旧数据库升级的结果。
-- `downloads.v1.naming` 保留对旧 `offline_cache_*` 表和 `offline-cache` 文件路径的引用；这些历史名称不是未完成的产品改名。
+- `history.v3.webdav` 固定使用 V1 历史合并规则和保留上限，不随运行时策略隐式变化。
+- `downloads.v1.naming` 保留对旧 `offline_cache_*` 表和 `offline-cache` 文件路径的引用，用于旧版升级。
 
-文件升级与设置兼容也需要成功边界：下载旧目录正常以同卷移动升级，新旧目录并存时先复制核验，冲突报错保留重试机会；设置仅在旧 JSON 完整解码成功后将 `novelOfflineCache` 写为 `novelDownload`。不能用解码失败后的默认设置覆盖唯一旧数据。
+文件升级与设置兼容也需要成功边界：下载旧目录正常以同卷移动升级，新旧目录并存时先复制核验，冲突报错保留重试机会；设置仅在旧 JSON 完整解码成功后将 `novelOfflineCache` 写为 `novelDownload`，解码失败时不以默认设置覆盖旧数据。
 
-论坛账号旧偏好迁入 Keychain 后才清理源数据；WebDAV 明文旧密码也是安全写入成功后才从偏好移除。读不到秘密不能等同于秘密不存在。同步传输格式与合并顺序详见 [WebDAV 同步设计](webdav-sync.md)。
+论坛账号旧偏好迁入 Keychain 后才清理源数据；WebDAV 明文旧密码也是安全写入成功后才从偏好移除，读取失败不删除原有记录。同步传输格式与合并顺序详见 [WebDAV 同步设计](webdav-sync.md)。
 
 ### 新迁移如何接入
 
@@ -105,5 +105,3 @@ AppContext 打开并传入同一个 `DatabasePool`，数据库默认位于 `Libr
 - [漫画注册表](../../Sources/YamiboXCore/Persistence/Identity/MangaDirectoryIdentityDatabase.swift)、[运行时合并](../../Sources/YamiboXCore/Persistence/Identity/GRDBMangaDirectoryIdentityMigration.swift)、[业务 remapping 协调](../../Sources/YamiboXCore/Persistence/Identity/MangaIdentityRemapping.swift)、[冻结身份迁移](../../Sources/YamiboXCore/Persistence/Identity/MangaIdentitySchemaMigration.swift)。
 
 持久化调整至少核对干净安装和支持的旧版本升级，关注重命名/合并后的进度与注解、清目录后保留引用、删除状态、下载文件、并发写入与失败重试。按 [核心流程回归清单](../tests/regression-checklist.md) 选择相关本地场景；阅读恢复规则见 [阅读器设计](readers.md)。
-
-本页记录源码契约，不是数据库恢复、历史升级或同步兼容已经通过验证的证明。旧临时程序、已移除测试 target 和旧通过报告不能代替当前检查。

@@ -1,28 +1,28 @@
 # Discuz 与 BBCode 兼容性参考
 
-本页区分四件事：**保留源码、提供编辑控件、在原生编辑器预览、服务端允许并渲染**。有按钮不代表当前用户有权提交，有预览不代表发布后按相同样式显示，识别标签也不代表资源能播放。
+本页区分四个层次：**保留源码、提供编辑控件、在原生编辑器预览、服务端允许并渲染**。
 
 客户端行为以当前源码为准，主要入口是 [标签与文档模型](../../Sources/YamiboXCore/Forum/Domain/ForumComposerDocument.swift)、[参数解析](../../Sources/YamiboXCore/Forum/Domain/ForumComposerAttributes.swift)、[服务端能力解析](../../Sources/YamiboXCore/Forum/Data/Composer/ForumComposerContextParser.swift)及 [原生预览](../../Sources/YamiboXUI/Features/Forum/Composer/ForumBBCodeTextCodec.swift)。实现边界见 [论坛编辑器设计](../architecture/forum-editor.md)。
 
 ## 语法来源与适用边界
 
-Discuz 语法依据沿用 2026-09-11 的调查：官方 `v3.5` 分支固定提交 `ccf55748e13c1a5497c08d6eb7b7f29b65a6d2a7`，提交日期 2026-04-27，版本文件标记为 `X3.5 / Development`。这是可追溯的语法基准，不是百合会服务器精确版本，也不是“最新版本”证明。
+Discuz 语法基准取自官方 `v3.5` 分支提交 `ccf55748e13c1a5497c08d6eb7b7f29b65a6d2a7`（2026-04-27，版本文件标记为 `X3.5 / Development`），实际站点行为以百合会服务器当前配置为准。
 
 - [原生 BBCode 解析](https://github.com/DiscuzTeam/DiscuzX/blob/ccf55748e13c1a5497c08d6eb7b7f29b65a6d2a7/upload/source/function/function_discuzcode.php)定义基础渲染及参数规则。
 - [编辑器模板](https://github.com/DiscuzTeam/DiscuzX/blob/ccf55748e13c1a5497c08d6eb7b7f29b65a6d2a7/upload/template/default/forum/post_editor_body.htm)与 [编辑器命令](https://github.com/DiscuzTeam/DiscuzX/blob/ccf55748e13c1a5497c08d6eb7b7f29b65a6d2a7/upload/static/js/editor.js)说明入口和插入形式。
 - [论坛提交模型](https://github.com/DiscuzTeam/DiscuzX/blob/ccf55748e13c1a5497c08d6eb7b7f29b65a6d2a7/upload/source/class/model/model_forum_post.php)与 [附件处理](https://github.com/DiscuzTeam/DiscuzX/blob/ccf55748e13c1a5497c08d6eb7b7f29b65a6d2a7/upload/source/function/function_attachment.php)说明上传图片规范化及权限边界。
 - [主帖处理](https://github.com/DiscuzTeam/DiscuzX/blob/ccf55748e13c1a5497c08d6eb7b7f29b65a6d2a7/upload/source/module/forum/forum_viewthread.php)说明分页、目录和起始动画；[安装预置](https://github.com/DiscuzTeam/DiscuzX/blob/ccf55748e13c1a5497c08d6eb7b7f29b65a6d2a7/upload/install/data/install_data.sql)说明自定义代码默认配置。
 
-历史调查还记录了站点编辑器的 `sup`、`sub`、`ruby`、`lineh` 和 `collapse` 入口，其中折叠语法有 [站方教程](https://bbs.yamibo.com/thread-549182-1-1.html)作为来源。本文没有重新访问生产论坛，也没有据历史按钮推断现在所有账号、版块或后台配置。
+历史调查还记录了站点编辑器的 `sup`、`sub`、`ruby`、`lineh` 和 `collapse` 入口，其中折叠语法有 [站方教程](https://bbs.yamibo.com/thread-549182-1-1.html)作为来源；具体可用性仍取决于当前账号、版块和后台配置。
 
 ## 当前客户端矩阵
 
-下面的“预览”只指原生 BBCode 编辑器和属性面板，不是论坛最终阅读页面。所有已知、未知或损坏源码均应在未修改时保留；矩阵不重复这一公共规则。编辑入口仍受当前编辑上下文约束。
+下面的“预览”指原生 BBCode 编辑器和属性面板中的呈现。所有已知、未知或损坏源码均在未修改时保留，编辑入口受当前编辑上下文约束。
 
 | 标签或功能 | 原生编辑预览 | 编辑入口 | 服务端语法与限制 |
 | --- | --- | --- | --- |
 | `b`、`i`、`u`、`s` | 粗体、斜体、下划线、删除线 | 工具栏和文字格式菜单；支持后续输入格式 | 基准原生标签；`i=s` 另属系统标记 |
-| `strong`、`em`、`strike`、`blockquote` | 分别按 `b`、`i`、`s`、`quote` 理解 | 不主动生成别名 | 客户端兼容别名，不据此承诺基准服务端同样识别 |
+| `strong`、`em`、`strike`、`blockquote` | 分别按 `b`、`i`、`s`、`quote` 理解 | 不主动生成别名 | 客户端兼容别名（基准服务端未必同样识别） |
 | `font`、`size` | 字体及大小；缺少字体时回退 | 字体、传统字号、px、pt 属性面板 | 传统字号 1–7 与带单位尺寸不同，不能把 `3` 当成 3px |
 | `color`、`backcolor` | 主题适配的文字及底色 | 颜色面板 | 颜色名、十六进制及可解析的 rgb/rgba；`backcolor` 不是整帖背景 |
 | `sup`、`sub` | 上下标 | 文字格式菜单 | 基准安装预置的自定义代码，默认未启用；实际站点配置决定支持 |
@@ -89,7 +89,7 @@ Discuz 语法依据沿用 2026-09-11 的调查：官方 `v3.5` 分支固定提�
 [media=mp4,640,360]https://example.com/video.mp4[/media]
 ```
 
-图片尺寸兼容 `640,480`、`640x480` 和竖线分隔，客户端正常生成逗号形式。媒体可以带类型与宽高；识别资源格式不等于可播放。视频按钮语法是 `media`，不能将其他论坛的 `[video]` 当作基准原生标签。
+图片尺寸兼容 `640,480`、`640x480` 和竖线分隔，客户端正常生成逗号形式。媒体可以带类型与宽高，仅作静态占位展示。视频按钮语法是 `media`（而非 `[video]`）。
 
 附件没有已知元数据时只显示占位，不以 ID 拼出猜测的下载地址。远程图片预览会经过当前图片管线和 referer，图片加载失败也不能删掉源码。照片和粘贴图片仍需上传确认，不因可视预览直接上传。
 
@@ -106,7 +106,7 @@ Discuz 语法依据沿用 2026-09-11 的调查：官方 `v3.5` 分支固定提�
 
 `hide=100` 是总积分阈值，不是支付金额或阅读权限等级；`d7` 以帖子时间计算期限，服务端全局配置或作者、版主例外也可能影响结果。`free` 指收费主题中的免费可见部分，不取消附件收费。
 
-密码值在纯文本摘要与预览中遮蔽，但源码、提交和本地草稿仍保留该值，不能声称端到端加密。作者输入的隐藏正文可在编辑预览中出现，不意味着客户端获得了其他用户未授权内容的显示权。
+密码值仅在纯文本摘要与预览中遮蔽，源码、提交及本地草稿仍以明文保留。作者输入的隐藏正文可在编辑预览中出现，但最终对读者的可见权由服务端控制。
 
 `collapse=0,标题` 默认收起，`1` 默认展开；客户端开合只影响预览，不删除正文。嵌套面板禁止新建帖子级密码和背景，防止将整帖属性误作为段内属性。
 
@@ -125,18 +125,18 @@ Discuz 语法依据沿用 2026-09-11 的调查：官方 `v3.5` 分支固定提�
 
 `[#2]` 是页号；`[#123,456]` 是 TID 与 PID；目录项目按行书写，最后一项后也保留换行。`page` 是同一主帖内容分隔，不是论坛楼层列表分页。客户端仅在明确主帖上下文允许新增主帖专用代码，未知目标不放开这些入口。
 
-`postbg` 从受信任站点背景目录选择。`begin` 参数顺序为点击地址、宽、高、效果、停留秒数；可保留无参数形式，但原生编辑器只做静态展示，不能从服务端旧编辑提示推断现代播放能力。
+`postbg` 从受信任站点背景目录选择。`begin` 参数顺序为点击地址、宽、高、效果、停留秒数；可保留无参数形式，原生编辑器只做静态展示。
 
 ## 编辑能力与服务端权限
 
 `ForumComposerContext` 使用 `allowed/denied/unknown` 三态。解析依据是当前返回的表单、能力变量、明确按钮、附件元数据及背景白名单，不读取或执行任意服务端 JavaScript。
 
 - 明确 `bbcode` 禁用会拒绝普通标签新增；图片和媒体能力分别参与判断。
-- 未知能力不是明确许可：普通入口可能可编辑，但最终仍需服务端校验；不能把客户端存在菜单写成该用户组已获授权。
+- 未知能力时普通入口可编辑，最终仍由服务端校验权限。
 - 主帖专用代码、`groupid` 和缺少白名单的背景有额外约束，不以通用未知状态放行。
-- 预置自定义代码、站点扩展和插件取决于后台配置。工具栏可见性不是完整白名单，无按钮也不能推出已禁用。
+- 预置自定义代码、站点扩展和插件取决于后台配置，工具栏无按钮并不等同于已被禁用。
 
-服务器支持矩阵必须用本地论坛上不同账号、版块及主帖/回复上下文验证，不能用编辑器预览或静态源码核对替代。生产站全部扩展需要管理员提供 `forum_bbcode` 配置、有效插件钩子及权限规则，本页不声称穷尽。
+服务器支持矩阵需在本地论坛覆盖不同账号、版块及主帖/回复上下文验证；生产站全部扩展取决于后台 `forum_bbcode` 配置、插件钩子及权限规则。
 
 ## 不应当作独立 BBCode 的功能
 
@@ -146,4 +146,4 @@ Discuz 语法依据沿用 2026-09-11 的调查：官方 `v3.5` 分支固定提�
 - 投票、主题类型、上传、草稿、撤销、去格式、全屏和字数统计属于表单或编辑行为。
 - 基准原生路径没有通用 `[spoiler]`、`[center]`、`[strike]`、`[br]`、`[h1]`、`[ul]`、`[li]`；客户端别名或站点自定义同名代码应另行注明。
 
-新增兼容能力时先明确它属于保留、预览、控件还是服务端提交，再更新本矩阵。核对和交互验证遵循 [Local App 启动参数](../tests/launch-arguments.md)，不使用历史报告中的已移除测试 target、临时日志或旧性能结果作为当前证据。
+新增兼容能力时先明确它属于保留、预览、控件还是服务端提交，再更新本矩阵。核对和交互验证遵循 [验证指南](../tests/README.md) 与 [Local App 启动参数](../tests/launch-arguments.md)。

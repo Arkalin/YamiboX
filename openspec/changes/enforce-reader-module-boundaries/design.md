@@ -2,11 +2,11 @@
 
 ## Context
 
-动机与范围见 `proposal.md`。本次在既有“业务模块拥有自己的 UI、共享模块保持薄”方案上吸收 `decouple-forum-source` 的独立来源设计，保留完整 Reader 验收，并将 Source 独立性与 Library/Forum 过渡依赖退出纳入本期交付。实施基线是当前工作树，不是仅有 HEAD；已有未提交的调整不能回退或覆盖。当前 manifest 仍只有 Core、UI 两个源码 target，新边界尚未实施。
+动机与范围见 `proposal.md`。本次在既有“业务模块拥有自己的 UI、共享模块保持薄”方案上吸收 `decouple-forum-source` 的独立来源设计，保留完整 Reader 验收，并将 Source 独立性与 Library/Forum 过渡依赖退出纳入本期交付。实施以当前工作树为基线（当前 manifest 仍只有 Core、UI 两个源码 target）。
 
-共享搬迁与来源拆分统一按本变更执行一次；`decouple-forum-source` 保留为方案参考，不并行执行重复任务，也不自动更改其完成状态。本设计独立包含交付决策，不以另一个变更先实施为前提。
+共享搬迁与来源拆分统一按本变更执行一次；`decouple-forum-source` 保留为方案参考，不并行执行重复任务。
 
-已核对的约束如下，文件名表示当前归属，不表示整目录搬迁：
+已核对的现状与设计约束（文件名按当前归属列出）：
 
 | 现状证据 | 对设计的约束 |
 | --- | --- |
@@ -25,15 +25,13 @@
 | L10n 与论坛表情 JSON 使用 Bundle.module；现有 SharedUI 含业务展示 | 资源和组件按实际责任归属，不能按目录名称判定为公共能力 |
 | 架构脚本只识别旧 Core/UI，Xcode 当前只显式接入 UI product | 新 targets、App products 和检查路径必须同步接线，不能依赖传递导入 |
 
-现有架构检查是 import 与定向符号检查，不是完整 Swift 语义依赖分析。本轮资料评估和文档校验也不等于新模块已经通过编译或行为验证。
-
 ## Goals / Non-Goals
 
 **Goals:**
 
 - 完整保护小说／漫画阅读流程、ViewModel、UI 与会话状态，使 Reader 的依赖闭包不含来源、持久化、其他业务或 App 实现。
 - 以有限数量的业务与基础设施模块形成稳定所有权，保留薄 Core 和薄公共 UI，不为每个协议或适配器新增 target。
-- 当前论坛作为独立来源实现，分别证明其最小编译闭包、显式内存装配和安全生命周期；阅读替身成功不代替 Source 验收。
+- 当前论坛作为独立来源实现，分别验证其最小编译闭包、显式内存装配和安全生命周期。
 - 通过同一阅读入口及 Library 的详情、目录发现、远端收藏和更新能力证明可替换，消除它们的来源/存储实现依赖。
 - 区分编译器访问控制、依赖准入、API 审阅和行为验证各自提供的保证，保持数据、错误、观察及生命周期语义。
 
@@ -156,7 +154,7 @@ NovelLaunchContext、MangaLaunchContext、旧进度与投影同时承载论坛�
 
 `YamiboClient` 不再隐式读取 `YamiboForumEnvironment.current` 或创建全局服务。创建 Source 不访问 Bundle.main、ProcessInfo、数据库、Keychain 或磁盘缓存目录；缺少必须能力时明确失败。Cookie/URL 规则与本地 Docker URL 兼容仍由 Source 使用实例环境解释；Local App 缺参、无效站点和站点切换清理由宿主处理，不回退生产地址。
 
-`NetworkLoggedTransport` 分离通用执行和逐尝试事件，`NetworkLogStore` 的持久化归 UserData；保留响应体限制、重定向、字节进度、取消和请求的可重放约束。Cookie/授权头等在事件离开边界前脱敏。WebDAV 和应用版本更新使用中立传输，不经 Source；前者仍保留中立账号上下文提供的既有授权要求，独立性不等于跳过同步授权。
+`NetworkLoggedTransport` 分离通用执行和逐尝试事件，`NetworkLogStore` 的持久化归 UserData；保留响应体限制、重定向、字节进度、取消和请求的可重放约束。Cookie/授权头等在事件离开边界前脱敏。WebDAV 和应用版本更新使用中立传输，不经 Source；前者仍保留中立账号上下文提供的既有授权要求。
 
 **Alternatives considered:** 全部 Networking 进入 Source 会耦合非论坛消费者；留在 Core 则保留聚合副作用。选择由真实共用需求支撑的中立传输和宿主执行桥接，而非新的网络框架。
 
@@ -170,7 +168,7 @@ App adapter -> ForumSource port + UserData storage facade
 UserData    -> database/files
 ```
 
-上图表示实现关系，不表示 ForumSource 导入 App。来源工厂由 App 注入端口实现；UserData 不导入 ForumSource 或其页面 DTO。桥接只做参数／结果转换和装配，不在 App 重新实现解析、缓存策略或数据库算法。
+来源工厂由 App 注入端口实现，UserData 不导入 ForumSource 或其页面 DTO。桥接只做参数／结果转换和装配，不在 App 重新实现解析、缓存策略或数据库算法。
 
 现有 ForumCacheStore 必须拆出语义包装与磁盘执行，保留 namespace/key、envelope、TTL 和容量规则；原始来源页面经带明确来源／格式元数据的字节载荷边界交换。UserData 检查物理完整性，Source 负责解码与来源内容校验。低层保留读取失败、损坏和未命中区别；既有可再生缓存的记录后回源策略由来源调用点明确决定，不能吞掉取消/会话失效或任意持久错误。下载载荷另见第 6 节。
 
@@ -204,7 +202,7 @@ UserData 自己建立数据库及成对的数据集 participant／changeID／观
 
 `SessionState` 的 Cookie/域/登录/WAF 合并规则归 Source，UserData 保存通用凭据与私有历史 vault 编码；旧字符串的来源解释通过纯能力接入，不在 App 或存储复制协议算法。来源仅获得快照、有效性与条件更新，不获得保存账号列表或全量重置权限。请求前及关键网络/WAF await 后校验，最终凭据提交同时检查预期代次，不能将校验和写入拆成有竞态的两步。
 
-账号转换保留顺序：保存草稿 → 开始身份转换 → 同步屏障 → 停止/等待账号、下载及网页活动 → 清理对应缓存 → 提交账号 → 按实际会话清理/接入 → 发布/释放。lease、会话/缓存 generation、任务版本与同步 epoch 分开；候选登录使用隔离存储/ephemeral 网络/非持久网页。失败按实际阶段收尾而非无条件回滚；退出仍先本地提交、后尽力远端退出。全量重置跨多种存储，不宣称是全局事务。
+账号转换保留顺序：保存草稿 → 开始身份转换 → 同步屏障 → 停止/等待账号、下载及网页活动 → 清理对应缓存 → 提交账号 → 按实际会话清理/接入 → 发布/释放。lease、会话/缓存 generation、任务版本与同步 epoch 分开；候选登录使用隔离存储/ephemeral 网络/非持久网页。失败按实际阶段收尾而非无条件回滚；退出仍先本地提交、后尽力远端退出；全量重置按注册顺序跨存储执行。
 
 ### 7. 业务 UI、公共 UI 和 App 宿主按责任归属
 
@@ -227,11 +225,11 @@ Reader 对外仅暴露根入口、必要启动值、有限宿主请求／结果�
 
 ### 8. 资源与已发布数据保持兼容
 
-- 既有共享 L10n 入口与共享本地化资源留在净化后的 Core；业务独占资源由业务 target 持有，公共视觉资源由 UI 持有。无需为拆 target 一次性重划全部旧字符串键，但这不构成把以后所有资源放入 Core 的理由。
+- 既有共享 L10n 入口与共享本地化资源留在净化后的 Core；业务独占资源由业务 target 持有，公共视觉资源由 UI 持有（沿用已有字符串键，新增业务资源随所属模块分配）。
 - 论坛表情 JSON 及其来源解释归 ForumSource，通过有限值 API 供 Forum 使用。资源和调用者一起迁移，明确每个 Bundle.module 的所有者，不复制资源来绕过依赖。
 - 原数据库 schema、账号 vault/设置、历史迁移、恢复路由、投影编码、缓存 envelope/键、下载文件/指纹、离线路径、WebDAV 数据集版本及删除状态保持不变。新运行时引用不会自动给旧键加来源前缀，也不把设备共享资料改为按账号分库。
 - 已发布 DTO 与键编码留在实现侧，当前论坛的来源及持久化适配形成稳定双向映射；目录别名、规范身份和锚点沿用旧规则。
-- 正式存储仍只支持已发布的论坛数据；其他来源误入旧存储必须明确拒绝，不截掉命名空间后写入。固定内容验证使用独立临时服务，不宣称已设计第二来源的长期存储或同步格式。
+- 正式存储仍只支持已发布的论坛数据，其他来源误入旧存储必须明确拒绝；固定内容验证使用独立临时服务。
 - 目录身份合并仍在同一事务内更新进度、历史、喜欢、书签、封面、收藏、删除状态及离线缓存；失败全部回滚，成功提交后再通知。模块数量不会改变事务边界。
 - 保留账号租约／代次、队列停启、同步数据集与观察源成对注册以及重置的有序失败传播。不能因 App 负责装配而将原有协调步骤随意并行化。
 
@@ -251,28 +249,26 @@ Swift 的 internal 隔离模块实现；package 不是指定 target 的友元权
 | 实际 App 与兼容 | 签名 Local App、旧本地样本和跨模块竞态结果 | 论坛/阅读/书库/账号/资源/下载/非论坛网络行为不退化，未覆盖项准确列明 |
 
 1. **依赖准入：**结构化读取 `swift package dump-package` 的 JSON，核对实际七个 targets、非空职责、最终图、第三方归属和 App products；拒绝未知/缺失 target。迁移中的未退出依赖明确记录为未达标，最终检查不接受过渡白名单。Core/UI 的闭包不能含具体数据、其他业务或 App，Source 闭包不能经 Core 重新获得这些实现。
-2. **源码与 API：**统一架构入口覆盖所有新路径、带访问级别／条件编译的 import 及重新导出；保留已有定向规则。API 审阅检查参数、结果、关联类型、默认值、工厂和已知符号泄漏；文本扫描不是完整语义证明。
+2. **源码与 API：**统一架构入口覆盖所有新路径、带访问级别／条件编译的 import 及重新导出；保留已有定向规则。API 审阅检查参数、结果、关联类型、默认值、工厂和已知符号泄漏。
 3. **编译器约束：**实现依赖采用合适的 internal import；在当前 Swift 6.2+ 工具链上验证 MemberImportVisibility 的启用和作用，不能只凭工具版本认为默认生效。不要混淆 public import 与整模块重新导出，不用不稳定隐藏导入技巧代替接口设计。
 4. **负向证据：**临时副本或隔离编译探针分别注入缺失/空 target、非法直接边、Core 中转边、条件导入、重新导出、内部 ViewModel 访问和论坛 DTO 泄漏；包括 Source 到 UserData/UI 与 Library 到 Source/UserData 的违规。对应检查或编译必须失败；保留合法基线，不在用户工作树中制造再回退违规代码。
 5. **Source 独立装配：**独立编译消费入口只提供 Core/Source 及允许第三方，不链接 Reader、Library、Forum、UserData、公共 UI 或原 App。通过显式内存传输/凭据/缓存/资源/诊断能力执行代表性论坛读取和内容转换，两个实例的端点/凭据互不影响；缺少必要能力、会话失效与取消明确失败，不能构造隐藏 Store 兜底。保存输入闭包与端口调用证据，而不是只观察 App 最终画面。
 6. **消费者替换：**Reader/Core/UI 闭包使用非论坛身份、非数字且不连续的定位符、多片段小说、至少两章漫画、本地图片和内存观察/进度，经正式同一入口完成导航/恢复/显示。Library/Core/UI 另用中立能力驱动详情、发现、远端收藏和更新，包括失败/取消/可选能力；不实例化或调用真实 Source，不修改业务源码迎合替身。
-7. **实际 App：**用 YamiboX-Local 在可用 iOS 模拟器验证，保留签名并遵循启动参数文档，每次显式使用现有本地论坛。保留阅读模式、目录恢复、预览、注解、外设、手机/iPad、跨模式与评论/评分/原帖覆盖；补齐登录/编辑、WAF/账号代次、缓存清理、下载删除/刷新、图片上下文及非论坛请求组合。模拟器不支持的系统后台表现单列，不擅自改用正式 App、生产或真机。
-8. **兼容与结论：**用本地数据库、账号/设置、下载文件/指纹、缓存与同步载荷样本核对身份、失败和跨业务事务。Reader 与 Source 各自有通过/未通过结论，所有过渡边有关闭证据且最终为零；Library/Forum 全部内部 API 未重构的部分仍不宣称已全面验收。
+7. **实际 App：**按 `AGENTS.md` 与 `docs/tests/launch-arguments.md` 使用签名的 `YamiboX-Local`、可用 iOS 模拟器与本地论坛验证。保留阅读模式、目录恢复、预览、注解、外设、手机/iPad、跨模式与评论/评分/原帖覆盖；补齐登录/编辑、WAF/账号代次、缓存清理、下载删除/刷新、图片上下文及非论坛请求组合（模拟器不支持的系统后台表现单列为未验证）。
+8. **兼容与结论：**用本地数据库、账号/设置、下载文件/指纹、缓存与同步载荷样本核对身份、失败和跨业务事务。Reader 与 Source 各自记录通过/未通过结论，所有过渡边有关闭证据且最终为零。
 
-临时独立闭包针对 iOS Simulator SDK 做编译检查，不给产品 manifest 增加第八个 target；运行验证仅由现有签名 Local App 调用最小装配入口，不另装测试 App。区分“编译入口不依赖其他模块”与“此运行流程未实例化/调用其他实现”，不能把仍链接其他 products 的进程描述为独立进程证据。
-
-不新增单元测试、单元测试文件、测试 target 或正式第二来源入口，也不以“集成宿主”改名规避授权；确需新增单元测试须另获批准。移除临时入口，不使用已移除的 UI 测试宿主，不以 swift test 替代 Local 验证。现有检查通过且后续改动未影响它时复用证据，不反复扩大无关验证。
+临时独立闭包针对 iOS Simulator SDK 做编译检查，不给产品 manifest 增加第八个 target；运行验证仅由现有签名 Local App 调用最小装配入口，不另装测试 App。遵循 `AGENTS.md` 的验证约定，现有检查通过且后续改动未影响时复用证据。
 
 ### 10. 外部依据与适用边界
 
-2026-09-28 核对的第一手资料如下。它们用于校验选择，不代表 Apple 规定七个 targets，也不将其他项目的整个架构当作本项目模板。
+2026-09-28 核对的参考资料如下：
 
 - [Apple：本地 Swift packages](https://developer.apple.com/documentation/xcode/organizing-your-code-with-local-packages)：支持同仓库模块化；不要求逐模块拆仓库。
-- [Apple：Swift package 资源](https://developer.apple.com/documentation/xcode/bundling-resources-with-a-swift-package)：资源按 target 组织，Bundle.module 对应所属模块，支持第 8 节的资源核对。
-- [Swift Access Control](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/accesscontrol/)、[SE-0409](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0409-access-level-on-imports.md)、[SE-0444](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0444-member-import-visibility.md)：分别说明模块／package 访问、import 的 API 暴露限制和成员导入可见性；不据此声称 manifest 自身就足以阻止全部越界。
+- [Apple：Swift package 资源](https://developer.apple.com/documentation/xcode/bundling-resources-with-a-swift-package)：资源按 target 组织，`Bundle.module` 对应所属模块，支持第 8 节的资源核对。
+- [Swift Access Control](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/accesscontrol/)、[SE-0409](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0409-access-level-on-imports.md)、[SE-0444](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0444-member-import-visibility.md)：分别说明模块／package 访问、import 的 API 暴露限制和成员导入可见性。
 - [Readium 模块配置](https://github.com/readium/swift-toolkit/blob/9595172fa951424edfbd858ba9a839eb348f465e/Package.swift)、[内容与位置模型](https://github.com/readium/swift-toolkit/blob/9595172fa951424edfbd858ba9a839eb348f465e/docs/Guides/Getting%20Started.md)：借鉴解析与呈现通过内容／位置／资源模型连接；不照搬其多格式体系，也不把其包含解析及平台依赖的 Shared 当作轻量 Core。
 - [IceCubes TimelineView](https://github.com/Dimillian/IceCubesApp/blob/9efcb16e720f337a401cf61c8e300dd043368282/Packages/Timeline/Sources/Timeline/View/TimelineView.swift)、[ViewModel](https://github.com/Dimillian/IceCubesApp/blob/9efcb16e720f337a401cf61c8e300dd043368282/Packages/Timeline/Sources/Timeline/View/TimelineViewModel.swift)、[DesignSystem 配置](https://github.com/Dimillian/IceCubesApp/blob/9efcb16e720f337a401cf61c8e300dd043368282/Packages/DesignSystem/Package.swift)：支持功能模块包含 UI 与内部 ViewModel；其网络及 Env 耦合不满足本项目 Reader 的更严格目标，不照搬。
-- [NetNewsWire 账户责任](https://github.com/Ranchero-Software/NetNewsWire/blob/b4361413fc1850110f9f42652f0f84e7a51e9d64/Technotes/Accounts.markdown)、[Account 配置](https://github.com/Ranchero-Software/NetNewsWire/blob/b4361413fc1850110f9f42652f0f84e7a51e9d64/Modules/Account/Package.swift)：刷新／同步语义靠近数据所有者，同时数据库和 CloudKitSync 可独立；支持先确认责任，不证明 Sync 必须合并或独立。
+- [NetNewsWire 账户责任](https://github.com/Ranchero-Software/NetNewsWire/blob/b4361413fc1850110f9f42652f0f84e7a51e9d64/Technotes/Accounts.markdown)、[Account 配置](https://github.com/Ranchero-Software/NetNewsWire/blob/b4361413fc1850110f9f42652f0f84e7a51e9d64/Modules/Account/Package.swift)：刷新／同步语义靠近数据所有者，同时数据库和 CloudKitSync 可独立，支持先确认责任划分。
 
 ## Risks / Trade-offs
 
@@ -298,6 +294,6 @@ Swift 的 internal 隔离模块实现；package 不是指定 target 的友元权
 4. 保留第 6 组 Reader 完整内部验收，另按第 7 组验证 Source 最小闭包与内存装配；完成 Library 的中立远端消费和本地数据能力、Forum 的存储能力接线，逐边满足第 2 节退出条件。
 5. 所有过渡边清零后执行真实 App/跨模块兼容集成，汇总 Reader、Source、消费者替换及最终准入四类证据。各组同步相关架构文档，最终仅核对缺口，不重复无关验证；任一独立验收失败都不交付。
 
-每个可构建批次可以独立提交，但当前请求不授权提交或实施。阶段内局部静态检查不能替代批次结束的 Local 构建；文件移动或根视图抽取不算 Reader 达标，新增 Source target 或 App 构建成功也不算 Source 独立。Library/Forum 其他内部封装可后续讨论，但本期列明依赖不得留到后续。
+每个可构建批次可以独立提交（具体交付须满足上述四类验收及过渡边清零条件）。Library/Forum 其他内部封装可后续讨论，但本期列明依赖在本期清理。
 
 由于不改变持久化协议，回退针对本变更的代码与装配，不需要回滚数据库；不能清空用户数据或重置整个工作树。若实际必须变更格式，先另行确定兼容与回退方案。
