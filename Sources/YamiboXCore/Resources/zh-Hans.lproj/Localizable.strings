@@ -768,6 +768,10 @@
 "image.save_success_message" = "图片已保存到系统相册。";
 "image.save_success_title" = "保存成功";
 "image.save_to_photos" = "保存图片";
+"image.download_original" = "下载原图";
+"image.download_original_in_progress" = "正在下载原图…";
+"image.download_original_success_message" = "原图已保存到系统相册。";
+"image.download_original_failed" = "下载原图失败，请稍后重试。";
 "image.original.unsupported_source" = "这张图片不支持下载原图。";
 "image.original.invalid_api_response" = "无法获取原图下载信息，请稍后重试。";
 "image.original.link_not_found" = "没有找到这张图片的原图下载链接。";

@@ -123,7 +123,9 @@ public final class YamiboAppModel {
     ) {
         self.appContext = appContext
         self.initialNavigation = initialNavigation
-        self.imagePipeline = imagePipeline ?? YamiboUIImagePipeline(core: appContext.imagePipeline)
+        self.imagePipeline = imagePipeline ?? YamiboUIImagePipeline(
+            core: appContext.imagePipeline, originalImageLoader: appContext.attachmentOriginalImageLoader
+        )
         self.mangaReaderOpenValidator = mangaReaderOpenValidator ?? MangaReaderOpenValidator(resolveDirectoryID: { context in
             try await MangaReaderDirectoryResolver.resolve(
                 context: context,

@@ -96,6 +96,7 @@ public final class YamiboUIImagePipeline {
     static let defaultEntryCostLimit = 0.25
 
     let dataLoader: any YamiboImageDataLoading
+    let originalImageLoader: YamiboAttachmentOriginalImageLoader?
     private let pipeline: ImagePipeline
     private let memoryCache: ImageCache
     private let loadedImages = PassthroughSubject<(YamiboImageSource, YamiboImageThumbnail?, YamiboDisplayImage), Never>()
@@ -128,17 +129,23 @@ public final class YamiboUIImagePipeline {
 
     convenience init(
         core: any YamiboImageDataLoading,
+        originalImageLoader: YamiboAttachmentOriginalImageLoader? = nil,
         memoryLimitBytes: Int = YamiboUIImagePipeline.defaultMemoryLimitBytes,
         entryCostLimit: Double = YamiboUIImagePipeline.defaultEntryCostLimit
     ) {
         self.init(core: core, memoryCache: YamiboUIImageMemoryCache(
             memoryLimitBytes: memoryLimitBytes,
             entryCostLimit: entryCostLimit
-        ))
+        ), originalImageLoader: originalImageLoader)
     }
 
-    public init(core: any YamiboImageDataLoading, memoryCache: YamiboUIImageMemoryCache) {
+    public init(
+        core: any YamiboImageDataLoading,
+        memoryCache: YamiboUIImageMemoryCache,
+        originalImageLoader: YamiboAttachmentOriginalImageLoader? = nil
+    ) {
         self.dataLoader = core
+        self.originalImageLoader = originalImageLoader
         self.requestEpoch = core.initialLoadEpoch
         self.memoryCache = memoryCache.cache
         self.pipeline = ImagePipeline {

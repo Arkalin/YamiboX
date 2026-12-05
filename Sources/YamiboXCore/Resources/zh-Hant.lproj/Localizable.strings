@@ -768,6 +768,10 @@
 "image.save_success_message" = "圖片已儲存到系統相簿。";
 "image.save_success_title" = "儲存成功";
 "image.save_to_photos" = "儲存圖片";
+"image.download_original" = "下載原圖";
+"image.download_original_in_progress" = "正在下載原圖…";
+"image.download_original_success_message" = "原圖已儲存到系統相簿。";
+"image.download_original_failed" = "下載原圖失敗，請稍後重試。";
 "image.original.unsupported_source" = "這張圖片不支援下載原圖。";
 "image.original.invalid_api_response" = "無法取得原圖下載資訊，請稍後重試。";
 "image.original.link_not_found" = "找不到這張圖片的原圖下載連結。";
