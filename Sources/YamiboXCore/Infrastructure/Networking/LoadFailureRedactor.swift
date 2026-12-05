@@ -36,12 +36,16 @@ enum LoadFailureRedactor {
             if url.user != nil { url.user = marker }
             if url.password != nil { url.password = marker }
             url.queryItems = url.queryItems?.map { item in
-                URLQueryItem(name: item.name, value: matches(secretKey, in: item.name) ? marker : item.value)
+                URLQueryItem(name: item.name, value: matches(secretKey, in: item.name) || isSignedAttachmentID(item) ? marker : item.value)
             }
             if let fragment = url.fragment, matches(secretKey, in: fragment) { url.fragment = marker }
             return url.string ?? raw
         }
         return result
+    }
+
+    private static func isSignedAttachmentID(_ item: URLQueryItem) -> Bool {
+        item.name.lowercased() == "aid" && !(item.value ?? "").utf8.allSatisfy { (48...57).contains($0) }
     }
 
     private static func matches(_ pattern: String, in text: String) -> Bool {

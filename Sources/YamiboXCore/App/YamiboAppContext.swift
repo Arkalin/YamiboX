@@ -44,6 +44,7 @@ public final class YamiboAppContext: Sendable {
     private let downloadRunObserver: (any DownloadQueueRunObserving)?
     let databasePool: DatabasePool
     let session: URLSession
+    private let imageSession: URLSession
     private let downloadQueueExecutorBox: DownloadQueueExecutorBox
     private let accountTransitionWorkflow: AccountTransitionWorkflow
     private let dataResetWorkflow: AppDataResetWorkflow
@@ -239,6 +240,7 @@ public final class YamiboAppContext: Sendable {
         self.downloadBackgroundDownloadTransport = downloadBackgroundDownloadTransport ?? DownloadBackgroundTransport(sessionStore: sessionStore, requestExecutor: requestExecutor)
         self.downloadRunObserver = downloadRunObserver
         self.session = session
+        self.imageSession = imageSession
         self.requestExecutor = requestExecutor
         let webDataCleaner = AccountWebDataCleaner(session: session, httpCache: httpCache, websiteDataClearer: websiteDataClearer)
         let accountTransitionWorkflow = AccountTransitionWorkflow(
@@ -425,8 +427,15 @@ public final class YamiboAppContext: Sendable {
             makeForumThreadReaderRepository: { [self] in await makeForumThreadReaderRepository() },
             downloadQueue: downloadQueueDependencies,
             like: likeLibraryDependencies,
-            imagePipeline: imagePipeline
+            imagePipeline: imagePipeline,
+            originalImageLoader: attachmentOriginalImageLoader
         )
+    }
+
+    public var attachmentOriginalImageLoader: YamiboAttachmentOriginalImageLoader {
+        YamiboAttachmentOriginalImageLoader(imageLoader: imagePipeline) { [self] url in
+            try await makeClient(session: imageSession).fetchMobileAPIData(url: url)
+        }
     }
 
     public var novelReaderDependencies: NovelReaderDependencies {
@@ -523,10 +532,10 @@ public final class YamiboAppContext: Sendable {
     }
 
 
-    private func makeClient() async -> YamiboClient {
+    private func makeClient(session: URLSession? = nil) async -> YamiboClient {
         let snapshot = (try? await sessionStore.snapshot()) ?? AccountSessionSnapshot(session: SessionState(), generation: UUID())
         return YamiboClient(
-            session: session,
+            session: session ?? self.session,
             context: sessionStore.forumRequestContext(snapshot: snapshot),
             executor: requestExecutor,
             handlesCookies: false,
