@@ -37,6 +37,11 @@ let package = Package(
             resources: [
                 .process("Resources")
             ]
+        ),
+        .testTarget(
+            name: "YamiboXCoreTests",
+            dependencies: ["YamiboXCore"],
+            path: "Tests/YamiboXCoreTests"
         )
     ]
 )
