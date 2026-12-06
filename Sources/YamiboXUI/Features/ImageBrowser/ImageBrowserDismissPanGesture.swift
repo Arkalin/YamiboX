@@ -47,6 +47,7 @@ final class ImageBrowserDismissPanInput: NSObject, UIGestureRecognizerDelegate {
 
     private var isEnabled = true
     private var zoomFactor: CGFloat = 1
+    private var translationAtRecognition: CGPoint = .zero
     private var engagementOrigin: CGPoint?
     private let callbackScheduler = SwiftUIViewUpdateCallbackScheduler()
 
@@ -69,7 +70,8 @@ final class ImageBrowserDismissPanInput: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard isEnabled, let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
         let velocity = localVelocity() ?? pan.velocity(in: pan.view)
-        let intent = velocity == .zero ? (localTranslation() ?? pan.translation(in: pan.view)) : velocity
+        translationAtRecognition = localTranslation() ?? pan.translation(in: pan.view)
+        let intent = velocity == .zero ? translationAtRecognition : velocity
         return ImageBrowserSwipeDismissGesture.canBegin(
             translation: intent, zoomScale: zoomFactor, minimumZoomScale: 1
         )
@@ -79,8 +81,10 @@ final class ImageBrowserDismissPanInput: NSObject, UIGestureRecognizerDelegate {
         guard isEnabled else { cancel(); return }
         switch state {
         case .began:
-            engagementOrigin = translation
-            onChanged(.zero)
+            // UIKit can reset translation at .began after a fast swipe has already covered the entire distance.
+            engagementOrigin = CGPoint(x: translation.x - translationAtRecognition.x,
+                                       y: translation.y - translationAtRecognition.y)
+            onChanged(translationAtRecognition)
         case .changed, .ended:
             guard let origin = engagementOrigin else { return }
             let offset = CGPoint(x: translation.x - origin.x, y: max(translation.y - origin.y, 0))
