@@ -1837,6 +1837,9 @@
 "forum.tags.empty" = "暂无论坛标签";
 "forum.tags.no_threads" = "暂无关联帖子";
 "forum.tags.related_threads" = "关联帖子";
+"forum.ranklist.title" = "排行榜";
+"forum.ranklist.empty" = "暂无排行数据";
+"forum.ranklist.rank_format" = "第 %d 名";
 "blacklist.title" = "黑名单";
 "blacklist.management" = "黑名单管理";
 "blacklist.block" = "拉黑";
