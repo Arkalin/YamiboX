@@ -11,6 +11,7 @@ public struct MangaReaderDependencies: Sendable {
     public let downloadStore: any DownloadStoring
     public let contentCoverStore: ContentCoverStore
     public let imagePipeline: any YamiboImageDataLoading
+    public let originalImageLoader: YamiboAttachmentOriginalImageLoader
     public let makeProjectionLoader: @Sendable () async -> any MangaReaderProjectionLoading
     public let makeDirectoryRepository: @Sendable () async -> any MangaDirectoryRepository
     public let makeChapterCommentsRepository: @Sendable () async -> any ReaderChapterCommentsLoading
@@ -36,7 +37,8 @@ public struct MangaReaderDependencies: Sendable {
         makeForumThreadReaderRepository: @escaping @Sendable () async -> any ThreadCoverPageResolving,
         downloadQueue: DownloadQueueDependencies,
         like: LikeDependencies,
-        imagePipeline: any YamiboImageDataLoading
+        imagePipeline: any YamiboImageDataLoading,
+        originalImageLoader: YamiboAttachmentOriginalImageLoader
     ) {
         self.settingsStore = settingsStore
         self.readingProgressStore = readingProgressStore
@@ -48,6 +50,7 @@ public struct MangaReaderDependencies: Sendable {
         self.downloadStore = downloadStore
         self.contentCoverStore = contentCoverStore
         self.imagePipeline = imagePipeline
+        self.originalImageLoader = originalImageLoader
         self.makeProjectionLoader = makeProjectionLoader
         self.makeDirectoryRepository = makeDirectoryRepository
         self.makeChapterCommentsRepository = makeChapterCommentsRepository

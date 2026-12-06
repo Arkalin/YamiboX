@@ -79,6 +79,19 @@ struct YamiboClient: Sendable {
         return try await html(request, definition: .navigation(request), userAgent: userAgent, cancellationPolicy: cancellationPolicy)
     }
 
+    func fetchMobileAPIData(url: URL) async throws -> Data {
+        var request = YamiboNetworkConfiguration.makeRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue("application/json,text/javascript,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        let result = try await perform(request, definition: .read, userAgent: nil,
+                                       cancellationPolicy: .propagateCancellation, delegate: nil, bodyPolicy: nil)
+        let statusCode = result.response.statusCode
+        guard 200 ..< 300 ~= statusCode else {
+            let error: YamiboError = statusCode == 401 ? .notAuthenticated : .invalidResponse(statusCode: statusCode)
+            throw LoadDiagnosticError.attaching(to: error, requestContext: url.absoluteString, httpStatus: statusCode)
+        }
+        return result.data
+    }
+
     private func html(_ request: URLRequest, definition: ForumRequestDefinition, userAgent: String?,
                       cancellationPolicy: YamiboRequestCancellationPolicy) async throws -> String {
         var request = request

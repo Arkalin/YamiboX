@@ -32,6 +32,7 @@ final class MangaReaderSessionState {
     var isPhotoPermissionAlertPresented = false
     var canRestoreMangaCover = false
     var isSavingImage = false
+    var isDownloadingOriginalImage = false
 
     @ObservationIgnored private var preparation: Task<Void, Never>?
 

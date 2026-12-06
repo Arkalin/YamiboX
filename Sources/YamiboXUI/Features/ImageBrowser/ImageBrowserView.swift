@@ -59,6 +59,7 @@ struct ImageBrowserView: View {
     @State private var feedback: ImageBrowserFeedback?
     @State private var transientMessage: String?
     @State private var isPreparingAction = false
+    @State private var isDownloadingOriginal = false
     @State private var coverActions: [ImageBrowserCoverAction] = []
 
     init(
@@ -123,6 +124,7 @@ struct ImageBrowserView: View {
                 onDismiss: onDismiss
             )
         }
+        .originalImageDownloadIndicator(isVisible: isDownloadingOriginal)
         .statusBarHidden(!isChromeVisible)
         .persistentSystemOverlays(isChromeVisible ? .automatic : .hidden)
         .presentationBackground(.clear)
@@ -182,6 +184,16 @@ struct ImageBrowserView: View {
                 }
             } label: {
                 Label(L10n.string("image.save_to_photos"), systemImage: "square.and.arrow.down")
+            }
+
+            if let originalImageLoader {
+                Button {
+                    Task {
+                        await downloadOriginalImage(using: originalImageLoader)
+                    }
+                } label: {
+                    Label(L10n.string("image.download_original"), systemImage: "arrow.down.circle")
+                }
             }
 
             if !coverActions.isEmpty {
@@ -246,6 +258,12 @@ struct ImageBrowserView: View {
         )
     }
 
+    private var originalImageLoader: YamiboAttachmentOriginalImageLoader? {
+        guard let currentItem, let loader = imagePipeline?.originalImageLoader,
+              YamiboAttachmentOriginalImageLoader.canDownloadOriginal(for: currentItem.source) else { return nil }
+        return loader
+    }
+
     private var isFeedbackPresented: Binding<Bool> {
         Binding(
             get: { feedback != nil },
@@ -291,6 +309,15 @@ struct ImageBrowserView: View {
         }
     }
 
+    private func downloadOriginalImage(using loader: YamiboAttachmentOriginalImageLoader) async {
+        await performImageAction(failureMessage: L10n.string("image.download_original_failed")) { item in
+            isDownloadingOriginal = true
+            defer { isDownloadingOriginal = false }
+            try await OriginalImagePhotoSaving.save(item.source, using: loader)
+            transientMessage = L10n.string("image.download_original_success_message")
+        }
+    }
+
     private func reloadCoverActions() async {
         guard let coverActionsProvider else { return }
         coverActions = await coverActionsProvider()
@@ -306,7 +333,10 @@ struct ImageBrowserView: View {
         await reloadCoverActions()
     }
 
-    private func performImageAction(_ action: @escaping (ImageBrowserItem) async throws -> Void) async {
+    private func performImageAction(
+        failureMessage: String = L10n.string("image.action_failed"),
+        _ action: @escaping (ImageBrowserItem) async throws -> Void
+    ) async {
         guard !isPreparingAction, let currentItem else { return }
         isPreparingAction = true
         defer {
@@ -320,7 +350,10 @@ struct ImageBrowserView: View {
         } catch {
             guard !Task.isCancelled, !LoadDiagnosticError.isCancellation(error) else { return }
             YamiboLog.reader.error("Image browser action failed for item \(currentItem.id): \(error)")
-            feedback = .failure(message: L10n.string("image.action_failed"), details: LoadFailureDetails(error: error))
+            feedback = .failure(
+                message: OriginalImagePhotoSaving.failureMessage(for: error, fallback: failureMessage),
+                details: LoadFailureDetails(error: error)
+            )
         }
     }
 

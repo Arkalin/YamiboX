@@ -64,7 +64,9 @@ public final class YamiboWindowCoordinator {
         self.webSessionCoordinator = webSessionCoordinator ?? ForumWebSessionCoordinator(
             sessionStore: appContext.forumDependencies.sessionStore
         )
-        self.imagePipeline = imagePipeline ?? YamiboUIImagePipeline(core: appContext.imagePipeline)
+        self.imagePipeline = imagePipeline ?? YamiboUIImagePipeline(
+            core: appContext.imagePipeline, originalImageLoader: appContext.attachmentOriginalImageLoader
+        )
         self.restorationDefaults = restorationDefaults
         self.initialNavigation = initialNavigation
         let synchronization = AppContinuityWorkflow(appContext: appContext, backgroundExecution: AppBackgroundExecution())

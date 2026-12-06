@@ -170,7 +170,10 @@ private final class YamiboAppStartup {
         let windows = YamiboWindowCoordinator(
             appContext: appContext,
             webSessionCoordinator: webSessionCoordinator,
-            imagePipeline: YamiboUIImagePipeline(core: appContext.imagePipeline, memoryCache: imageMemoryCache),
+            imagePipeline: YamiboUIImagePipeline(
+                core: appContext.imagePipeline, memoryCache: imageMemoryCache,
+                originalImageLoader: appContext.attachmentOriginalImageLoader
+            ),
             initialNavigation: initialNavigation
         )
         windows.startRuntime()

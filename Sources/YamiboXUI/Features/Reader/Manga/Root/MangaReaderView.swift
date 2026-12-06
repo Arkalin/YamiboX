@@ -299,6 +299,15 @@ struct MangaReaderView: View {
                 }
                 .disabled(reader.isSavingImage)
 
+                if YamiboAttachmentOriginalImageLoader.canDownloadOriginal(for: model.imageSource(for: target.page)) {
+                    Button(L10n.string("image.download_original")) {
+                        Task {
+                            await downloadOriginalImage(target.page)
+                        }
+                    }
+                    .disabled(reader.isSavingImage)
+                }
+
                 if model.canSetMangaCover {
                     Button(L10n.string("cover.set_as_cover")) {
                         Task {
@@ -350,6 +359,7 @@ struct MangaReaderView: View {
         ) {
             reader.imageSavePresentation.feedback = nil
         }
+        .originalImageDownloadIndicator(isVisible: reader.isDownloadingOriginalImage)
         .onChange(of: reader.imageSavePresentation.feedback?.id) {
             if reader.imageSavePresentation.feedback != nil { model.chapterJumpErrorMessage = nil }
         }
@@ -669,6 +679,38 @@ struct MangaReaderView: View {
             YamiboLog.reader.error("Failed to save manga page image: \(error.localizedDescription)")
             reader.imageSavePresentation.finishSave(with: .failure(message: L10n.string("image.save_failed"),
                                                            details: LoadFailureDetails(error: error)))
+        }
+    }
+
+    @MainActor
+    private func downloadOriginalImage(_ page: MangaReaderPageProjection) async {
+        guard !reader.isSavingImage else { return }
+        reader.imageSavePresentation.clearActionTarget()
+
+        reader.isSavingImage = true
+        reader.isDownloadingOriginalImage = true
+        defer {
+            reader.isSavingImage = false
+            reader.isDownloadingOriginalImage = false
+        }
+
+        do {
+            try await OriginalImagePhotoSaving.save(model.imageSource(for: page), using: dependencies.originalImageLoader)
+            reader.imageSavePresentation.finishSave(with: .custom(
+                title: L10n.string("image.save_success_title"),
+                message: L10n.string("image.download_original_success_message")
+            ))
+        } catch ImagePhotoSaveError.authorizationDenied {
+            guard !Task.isCancelled else { return }
+            YamiboLog.reader.warning("Original manga page image save denied: Photos authorization was not granted")
+            reader.isPhotoPermissionAlertPresented = true
+        } catch {
+            guard !Task.isCancelled, !LoadDiagnosticError.isCancellation(error) else { return }
+            YamiboLog.reader.error("Failed to download original manga page image: \(error.localizedDescription)")
+            reader.imageSavePresentation.finishSave(with: .failure(
+                message: OriginalImagePhotoSaving.failureMessage(for: error, fallback: L10n.string("image.download_original_failed")),
+                details: LoadFailureDetails(error: error)
+            ))
         }
     }
 
