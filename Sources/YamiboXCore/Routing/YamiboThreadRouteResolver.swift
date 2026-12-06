@@ -26,10 +26,14 @@ public actor YamiboThreadRouteResolver {
         _ request: YamiboThreadRouteRequest,
         allowsAuthenticationFallback: Bool
     ) async throws -> YamiboThreadRouteResolution {
-        let requestURL = URL(string: request.threadURL.absoluteString, relativeTo: YamiboDomain.baseURL)?.absoluteURL
+        var requestURL = URL(string: request.threadURL.absoluteString, relativeTo: YamiboDomain.baseURL)?.absoluteURL
             ?? request.threadURL.absoluteURL
         if !YamiboForumEnvironment.current.allowsThreadResolution(requestURL) {
             return YamiboThreadRouteResolution(.webFallback(requestURL))
+        }
+        if isPostlessFindPostURL(requestURL), let threadURL = canonicalThreadURL(from: requestURL),
+           threadID(from: threadURL) != nil {
+            requestURL = threadURL
         }
         var canonicalURL = canonicalThreadURL(from: requestURL) ?? requestURL
         let targetPostID = request.targetPostID ?? postID(from: requestURL)
@@ -318,8 +322,20 @@ public actor YamiboThreadRouteResolver {
         guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
             return url.absoluteString.localizedCaseInsensitiveContains("findpost")
         }
-        return items.value(named: "goto") == "findpost"
-            || (items.value(named: "mod") == "redirect" && items.value(named: "pid") != nil)
+        return (items.value(named: "goto") == "findpost" || items.value(named: "mod") == "redirect")
+            && validPostID(in: items) != nil
+    }
+
+    private func isPostlessFindPostURL(_ url: URL) -> Bool {
+        guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return false }
+        return items.value(named: "goto") == "findpost" && validPostID(in: items) == nil
+    }
+
+    private func validPostID(in items: [URLQueryItem]) -> String? {
+        guard let pid = items.value(named: "pid")?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !pid.isEmpty, pid.allSatisfy({ $0.isASCII && $0.isNumber }),
+              Int(pid).map({ $0 > 0 }) == true else { return nil }
+        return pid
     }
 
     private func threadID(from url: URL) -> String? {

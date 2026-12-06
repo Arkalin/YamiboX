@@ -152,7 +152,7 @@ public enum ForumRouteResolver {
         if validID("tid") {
             return mod == nil || mod == "viewthread" || mod == "redirect"
         }
-        if validID("ptid"), validID("pid"),
+        if validID("ptid"),
            (items.value(named: "goto") == "findpost" || items.value(named: "mod") == "redirect") {
             return true
         }

@@ -33,14 +33,16 @@ extension UserSpaceHTMLParser {
                 .deduplicatedByDOMIdentity()
             : rows
         for row in containers {
-            guard let link = row.selectFirst(Selectors.findPostLink) ?? row.selectFirst(Selectors.threadLink),
-                  let url = link.attrURL("href"),
-                  let tid = threadID(from: url) else {
-                continue
-            }
+            let findPostLinks = row.selectAll(Selectors.findPostLink)
+            guard let titleLink = findPostLinks.first ?? row.selectFirst(Selectors.threadLink) else { continue }
+            let link = findPostLinks.first { $0.attrURL("href").flatMap(postID(from:)) != nil } ?? titleLink
+            guard let linkURL = link.attrURL("href"), let tid = threadID(from: linkURL) else { continue }
+            let url = postID(from: linkURL) == nil && linkURL.queryItemValue("goto") == "findpost"
+                ? YamiboThreadURLCanonicalizer.canonicalThreadURL(from: linkURL)
+                : linkURL
             let title = firstNonBlank([
                 row.firstText(".threadlist_tit em"),
-                link.normalizedText().nilIfBlank
+                titleLink.normalizedText().nilIfBlank
             ]) ?? ""
             guard !title.isEmpty else { continue }
             let excerpt = firstNonBlank([
@@ -176,6 +178,13 @@ extension UserSpaceHTMLParser {
             element?.firstText(".mmc"),
             element?.selectAll("a[href*='uid=']").compactMap { $0.normalizedText().nilIfBlank }.first
         ])
+    }
+
+    private static func postID(from url: URL) -> String? {
+        guard let pid = url.queryItemValue("pid"),
+              pid.allSatisfy({ $0.isASCII && $0.isNumber }),
+              Int(pid).map({ $0 > 0 }) == true else { return nil }
+        return pid
     }
 
     private static func threadID(from url: URL) -> String? {
