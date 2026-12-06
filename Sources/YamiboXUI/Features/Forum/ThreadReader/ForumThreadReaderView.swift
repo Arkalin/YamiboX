@@ -35,6 +35,7 @@ struct ForumThreadReaderView: View {
             page: model.page,
             pageNavigation: model.pageNavigation,
             currentPage: model.currentPage,
+            pageRefererURL: model.pageRefererURL,
             targetPostID: model.targetPostID,
             restoredAnchorPostID: model.restoredAnchorPostID,
             onConsumeRestoredAnchor: {

@@ -12,58 +12,52 @@ public struct YamiboOriginalImage: Equatable, Sendable {
 }
 
 public struct YamiboAttachmentOriginalImageLoader: Sendable {
-    public typealias APIFetcher = @Sendable (URL) async throws -> Data
-
     private let imageLoader: any YamiboImageDataLoading
-    private let fetchAPI: APIFetcher
+    private let makeClient: @Sendable () async -> YamiboClient
 
-    public init(imageLoader: any YamiboImageDataLoading, fetchAPI: @escaping APIFetcher) {
+    init(imageLoader: any YamiboImageDataLoading, makeClient: @escaping @Sendable () async -> YamiboClient) {
         self.imageLoader = imageLoader
-        self.fetchAPI = fetchAPI
+        self.makeClient = makeClient
     }
 
     public static func canDownloadOriginal(for source: YamiboImageSource) -> Bool {
+        attachmentRoute(for: source) != nil
+    }
+
+    private static func attachmentRoute(for source: YamiboImageSource) -> YamiboRoute? {
         guard source.purpose == .content,
               YamiboDomain.isForumURL(source.url),
               YamiboAttachmentAPIParser.isAttachmentPath(source.url.path),
-              let referer = source.refererPageURL else { return false }
-        return apiURL(forRefererPage: referer) != nil
-    }
-
-    static func apiURL(forRefererPage url: URL) -> URL? {
-        guard YamiboDomain.isForumURL(url),
-              let threadID = YamiboThreadURLCanonicalizer.threadID(from: url),
-              var components = URLComponents(url: YamiboDomain.baseURL, resolvingAgainstBaseURL: false) else { return nil }
+              let url = source.refererPageURL, YamiboDomain.isForumURL(url),
+              let threadID = YamiboThreadURLCanonicalizer.threadID(from: url) else { return nil }
         let refererItems = URLComponents(url: url, resolvingAgainstBaseURL: true)?.queryItems ?? []
         let queryValue: (String) -> String? = { name in
             guard let trimmed = refererItems.first(where: { $0.name == name })?.value?
                 .trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
             return trimmed
         }
+        guard queryValue("goto")?.lowercased() != "findpost", queryValue("mod")?.lowercased() != "redirect" else { return nil }
         let page = positivePage(queryValue("page")) ?? positivePage(rewrittenPage(in: url)) ?? 1
-        var items: [URLQueryItem] = [
-            URLQueryItem(name: "version", value: "1"),
-            URLQueryItem(name: "module", value: "viewthread"),
-            URLQueryItem(name: "tid", value: threadID),
-            URLQueryItem(name: "page", value: String(page))
-        ]
-        if let authorID = queryValue("authorid") { items.append(URLQueryItem(name: "authorid", value: authorID)) }
-        if let orderType = queryValue("ordertype") { items.append(URLQueryItem(name: "ordertype", value: orderType)) }
-        components.user = nil
-        components.password = nil
-        components.fragment = nil
-        components.path = "/api/mobile/index.php"
-        components.queryItems = items
-        return components.url
+        return .threadAttachments(tid: threadID, page: page, authorID: queryValue("authorid"), orderType: queryValue("ordertype"))
     }
 
-    func downloadInfo(for source: YamiboImageSource) async throws -> YamiboAttachmentDownloadInfo {
-        guard Self.canDownloadOriginal(for: source),
-              let referer = source.refererPageURL,
-              let apiURL = Self.apiURL(forRefererPage: referer) else {
+    public func originalImage(for source: YamiboImageSource) async throws -> YamiboOriginalImage {
+        guard let route = Self.attachmentRoute(for: source) else {
             throw YamiboAttachmentDownloadError.unsupportedSource
         }
-        let response = try await fetchAPI(apiURL)
+        let client = await makeClient()
+        do {
+            return try await download(source, route: route, client: client)
+        } catch {
+            if LoadDiagnosticError.classificationError(error) as? ForumWAFFailure == .sessionInvalidated {
+                throw CancellationError()
+            }
+            throw error
+        }
+    }
+
+    private func download(_ source: YamiboImageSource, route: YamiboRoute, client: YamiboClient) async throws -> YamiboOriginalImage {
+        let response = try await client.fetchMobileAPIData(for: route)
         guard let info = try YamiboAttachmentAPIParser.downloadInfo(
             forImageURL: source.url,
             inAPIResponse: response,
@@ -71,13 +65,13 @@ public struct YamiboAttachmentOriginalImageLoader: Sendable {
         ) else {
             throw YamiboAttachmentDownloadError.linkNotFound
         }
-        return info
-    }
-
-    public func originalImage(for source: YamiboImageSource) async throws -> YamiboOriginalImage {
-        let info = try await downloadInfo(for: source)
-        let data = try await imageLoader.data(for: YamiboImageSource(url: info.downloadURL, refererPageURL: source.refererPageURL))
+        let original = YamiboImageSource(url: info.downloadURL, refererPageURL: source.refererPageURL)
+        let context = try await imageLoader.loadContext(for: original)
+        guard context.accountGeneration == client.requestContext.key.generation else { throw CancellationError() }
+        let data = try await imageLoader.data(for: original, context: context)
         guard Self.isImageData(data) else { throw YamiboAttachmentDownloadError.invalidImageData }
+        try await client.requestContext.validate()
+        try Task.checkCancellation()
         return YamiboOriginalImage(data: data, fileName: info.fileName)
     }
 

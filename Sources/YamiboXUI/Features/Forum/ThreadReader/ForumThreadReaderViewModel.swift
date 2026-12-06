@@ -24,6 +24,11 @@ final class ForumThreadReaderViewModel {
     var restoredAnchorPostID: String?
     var isAuthorOnly = false
     var isReverseOrder = false
+    private var displayedFilters: (authorID: String?, reverse: Bool) = (nil, false)
+    var pageRefererURL: URL {
+        YamiboRoute.threadByID(tid: context.thread.tid, page: currentPage,
+                               authorID: displayedFilters.authorID, reverse: displayedFilters.reverse).url
+    }
     var persistsReadingActivity = true
     var recordsReaderSessionHistory = false
     @ObservationIgnored private var hasRecordedBrowsingHistoryVisit = false
@@ -96,7 +101,7 @@ final class ForumThreadReaderViewModel {
             threadID: context.thread.tid,
             threadTitle: navigationTitle,
             attachment: attachment,
-            refererURL: YamiboRoute.threadByID(tid: context.thread.tid, page: currentPage, authorID: nil, reverse: false).url
+            refererURL: pageRefererURL
         )
         do {
             let result = try await enqueueAttachmentRequest(request)
@@ -284,6 +289,7 @@ final class ForumThreadReaderViewModel {
         if let preloadedPage, preloadedPage.thread.tid == context.thread.tid,
            (preloadedPage.pageNavigation?.currentPage ?? context.initialPage) == context.initialPage {
             page = preloadedPage
+            displayedFilters = (activeAuthorID, isReverseOrder)
             captureThreadAuthorIDIfNeeded(from: preloadedPage)
             handlePageLoadSuccess(previousLoadedPage: nil)
         }
@@ -747,6 +753,7 @@ final class ForumThreadReaderViewModel {
                 loadedPageNumber = locatingReply.fallbackPage
             }
             self.page = loaded
+            displayedFilters = (authorID, reverse)
             needsViewModeReload = false
             currentPage = loaded.pageNavigation?.currentPage ?? loadedPageNumber
             captureThreadAuthorIDIfNeeded(from: loaded)
@@ -766,6 +773,7 @@ final class ForumThreadReaderViewModel {
                ) {
                 guard requestGeneration == generation, !Task.isCancelled else { return false }
                 self.page = cached
+                displayedFilters = (authorID, reverse)
                 needsViewModeReload = false
                 currentPage = cached.pageNavigation?.currentPage ?? page
                 errorMessage = nil

@@ -8,7 +8,7 @@ enum OriginalImagePhotoSaving {
         let original = try await loader.originalImage(for: source)
         try Task.checkCancellation()
         let saver = ImagePhotoSaver()
-        try await saver.saveImageData(original.data, originalFilename: original.fileName)
+        try await saver.saveImageData(original.data, mode: .original(filename: original.fileName))
     }
 
     static func failureMessage(for error: any Error, fallback: String) -> String {

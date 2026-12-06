@@ -14,6 +14,7 @@ struct ForumThreadReaderBodyView: View {
     let page: ForumThreadPage?
     let pageNavigation: ForumPageNavigation?
     let currentPage: Int
+    let pageRefererURL: URL
     let targetPostID: String?
     let restoredAnchorPostID: String?
     let onConsumeRestoredAnchor: () -> Void
@@ -105,12 +106,7 @@ struct ForumThreadReaderBodyView: View {
                                     threadTitle: isFirstPost ? page.title : nil,
                                     totalViews: isFirstPost ? page.totalViews : nil,
                                     totalReplies: isFirstPost ? page.totalReplies : nil,
-                                    refererURL: YamiboRoute.threadByID(
-                                        tid: page.thread.tid,
-                                        page: currentPage,
-                                        authorID: nil,
-                                        reverse: false
-                                    ).url,
+                                    refererURL: pageRefererURL,
                                     threadID: page.thread.tid,
                                     currentPage: currentPage,
                                     onUserTap: onUserTap,

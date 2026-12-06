@@ -18,6 +18,7 @@ public enum YamiboRoute: Sendable {
     case forumSearchPage(searchID: String, page: Int)
     case thread(url: URL, page: Int, authorID: String?)
     case threadByID(tid: String, page: Int, authorID: String?, reverse: Bool)
+    case threadAttachments(tid: String, page: Int, authorID: String?, orderType: String?)
     case forumHome
     case forumBoard(fid: String, page: Int, filterID: String?, orderFilter: String?, orderBy: String?)
     case forumBoardFavorite(fid: String, formHash: String)
@@ -64,7 +65,7 @@ public enum YamiboRoute: Sendable {
         switch self {
         case .favorites, .boardFavorites, .favoriteDeleteForm, .login, .currentProfile,
              .tagIndex, .tagNamed, .tag, .searchPage, .forumSearchPage,
-             .threadByID, .forumHome, .forumBoard, .userSpaceProfile, .creditLog,
+             .threadByID, .threadAttachments, .forumHome, .forumBoard, .userSpaceProfile, .creditLog,
              .userSpaceThreads, .userSpaceReplies, .userSpaceBlogs, .userSpaceMyBlogs,
              .userSpaceFriendBlogs, .userSpaceViewAllBlogs, .userSpaceFriends,
              .userSpaceFriendPage, .userSpaceAddFriendForm, .forumBlacklist,
@@ -291,6 +292,16 @@ public enum YamiboRoute: Sendable {
                 .map { URLQueryItem(name: $0.key, value: $0.value) }
                 .sorted { $0.name < $1.name }
             return components.url!
+        case let .threadAttachments(tid, page, authorID, orderType):
+            var items: [URLQueryItem] = [
+                .init(name: "version", value: "1"),
+                .init(name: "module", value: "viewthread"),
+                .init(name: "tid", value: tid),
+                .init(name: "page", value: String(max(1, page)))
+            ]
+            if let authorID { items.append(.init(name: "authorid", value: authorID)) }
+            if let orderType { items.append(.init(name: "ordertype", value: orderType)) }
+            return Self.makeURL(path: "/api/mobile/index.php", queryItems: items)
         case let .threadByID(tid, page, authorID, reverse):
             var items: [URLQueryItem] = [
                 .init(name: "mobile", value: "2"),

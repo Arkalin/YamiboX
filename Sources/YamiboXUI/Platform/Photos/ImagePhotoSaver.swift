@@ -21,14 +21,19 @@ struct ImagePhotoSaver {
         self.photoLibrary = photoLibrary
     }
 
-    func saveImageData(_ data: Data, originalFilename: String? = nil) async throws {
+    enum SaveMode {
+        case standard
+        case original(filename: String?)
+    }
+
+    func saveImageData(_ data: Data, mode: SaveMode = .standard) async throws {
         try await authorizeIfNeeded()
-        let filename = originalFilename?.trimmingCharacters(in: .whitespacesAndNewlines)
+        try Task.checkCancellation()
         do {
             try await photoLibrary.performChanges {
                 let request = PHAssetCreationRequest.forAsset()
                 let options: PHAssetResourceCreationOptions?
-                if let filename, !filename.isEmpty {
+                if case let .original(filename) = mode, let filename, !filename.isEmpty {
                     let resourceOptions = PHAssetResourceCreationOptions()
                     resourceOptions.originalFilename = filename
                     options = resourceOptions
@@ -38,7 +43,7 @@ struct ImagePhotoSaver {
                 request.addResource(with: .photo, data: data, options: options)
             }
         } catch {
-            guard let image = UIImage(data: data) else {
+            guard case .standard = mode, let image = UIImage(data: data) else {
                 throw error
             }
             try await photoLibrary.performChanges {

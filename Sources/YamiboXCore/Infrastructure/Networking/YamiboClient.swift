@@ -79,10 +79,11 @@ struct YamiboClient: Sendable {
         return try await html(request, definition: .navigation(request), userAgent: userAgent, cancellationPolicy: cancellationPolicy)
     }
 
-    func fetchMobileAPIData(url: URL) async throws -> Data {
+    func fetchMobileAPIData(for route: YamiboRoute) async throws -> Data {
+        let url = route.url
         var request = YamiboNetworkConfiguration.makeRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("application/json,text/javascript,*/*;q=0.8", forHTTPHeaderField: "Accept")
-        let result = try await perform(request, definition: .read, userAgent: nil,
+        let result = try await perform(request, definition: route.requestDefinition, userAgent: nil,
                                        cancellationPolicy: .propagateCancellation, delegate: nil, bodyPolicy: nil)
         let statusCode = result.response.statusCode
         guard 200 ..< 300 ~= statusCode else {

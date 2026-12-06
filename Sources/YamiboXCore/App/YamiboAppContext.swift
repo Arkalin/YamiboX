@@ -433,8 +433,8 @@ public final class YamiboAppContext: Sendable {
     }
 
     public var attachmentOriginalImageLoader: YamiboAttachmentOriginalImageLoader {
-        YamiboAttachmentOriginalImageLoader(imageLoader: imagePipeline) { [self] url in
-            try await makeClient(session: imageSession).fetchMobileAPIData(url: url)
+        YamiboAttachmentOriginalImageLoader(imageLoader: imagePipeline) { [self] in
+            await makeClient(session: imageSession)
         }
     }
 
