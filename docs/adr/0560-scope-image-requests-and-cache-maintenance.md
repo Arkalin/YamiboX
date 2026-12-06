@@ -2,6 +2,8 @@
 
 普通图片字节仍按 URL 缓存，但同一 URL 的实际请求可能使用不同的 Cookie、Referer、User-Agent 或加载代次。[图片数据管线](../../Sources/YamiboXCore/Infrastructure/Images/YamiboImageDataPipeline.swift)关闭 Nuke 的请求合并，由[加载协调器](../../Sources/YamiboXCore/Infrastructure/Images/YamiboImageLoadCoordinator.swift)按完整上下文合并；协调器也是封面失败计数的唯一所有者，避免同一请求或其重放因多个消费者被重复计数。请求标识使用长度前缀避免不同字段拼接碰撞，不抹除决定资源的 URL 查询参数。持久化冷却身份不含原始凭据、内存代次或临时通行状态，因此冷启动保留还有效的冷却状态。
 
+[下载附件原图](../../Sources/YamiboXCore/Infrastructure/Images/YamiboAttachmentOriginalImageLoader.swift)是一次性导出，不能用阅读时缓存的图片代替当前账号获准下载的原图。每次导出都从当前帖子页的附件接口取得签名链接，由 [YamiboClient](../../Sources/YamiboXCore/Infrastructure/Networking/YamiboClient.swift) 直接请求并忽略本地响应缓存，不经过阅读图片管线。
+
 ## 传输与恢复
 
 Nuke 接收 delegate 的分块数据而非一次性聚合结果，以便保留未完成图片的局部字节用于续传。任务持有其 delegate，delegate 的响应状态仅在串行回调中访问。已记录的重定向错误优先于随后可能到达的响应回调；仅完整、限量的合格防护文档可交给验证器，普通成功响应有界检查后仍流向 Nuke。没有执行器 attempt 的缓存查询只能读取，不得隐式发起网络请求。[论坛请求与图片传输边界](../architecture/networking-and-routing.md#图片下载与网页边界)记录了通用准入策略。

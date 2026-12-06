@@ -86,7 +86,6 @@ struct YamiboClient: Sendable {
     }
 
     func fetchOriginalImage(_ info: YamiboAttachmentDownloadInfo, referer: URL?) async throws -> Data {
-        // Signed attachments are one-shot exports, not reusable reading images.
         var request = YamiboNetworkConfiguration.makeRequest(url: info.downloadURL, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
         request.setValue(referer?.absoluteString, forHTTPHeaderField: "Referer")

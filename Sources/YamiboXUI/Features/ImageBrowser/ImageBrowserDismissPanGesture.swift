@@ -81,7 +81,6 @@ final class ImageBrowserDismissPanInput: NSObject, UIGestureRecognizerDelegate {
         guard isEnabled else { cancel(); return }
         switch state {
         case .began:
-            // UIKit can reset translation at .began after a fast swipe has already covered the entire distance.
             engagementOrigin = CGPoint(x: translation.x - translationAtRecognition.x,
                                        y: translation.y - translationAtRecognition.y)
             onChanged(translationAtRecognition)

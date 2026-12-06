@@ -7,6 +7,11 @@
 - `Sources/YamiboXUI` owns the user interface and platform-specific implementations.
 - Treat `Package.swift` as the source of truth for package dependencies and target configuration.
 
+## Swift Source Comments
+
+- **Do not add or rewrite Swift comments**, including line, block, documentation, and `MARK` comments. Express intent through names and structure. Record non-obvious decisions in [ADRs](docs/adr/).
+- After editing Swift files, run `bash scripts/check-comments.sh check`. When removing existing comments, follow the [comment ratchet](docs/development/comment-ratchet.md) to shrink the baseline. Never expand it.
+
 ## Development Environment
 
 - Unless the user explicitly specifies otherwise, use only the local test App (`YamiboX-Local` scheme, `Debug-Local` configuration, `com.arkalin.YamiboX.local`) on an iOS simulator for development, testing, and verification. Do not use the ordinary `YamiboX` Debug or Release App, or the production forum, for these activities without an explicit user request.
