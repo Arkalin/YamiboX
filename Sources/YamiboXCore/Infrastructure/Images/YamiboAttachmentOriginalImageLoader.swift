@@ -12,11 +12,9 @@ public struct YamiboOriginalImage: Equatable, Sendable {
 }
 
 public struct YamiboAttachmentOriginalImageLoader: Sendable {
-    private let imageLoader: any YamiboImageDataLoading
     private let makeClient: @Sendable () async -> YamiboClient
 
-    init(imageLoader: any YamiboImageDataLoading, makeClient: @escaping @Sendable () async -> YamiboClient) {
-        self.imageLoader = imageLoader
+    init(makeClient: @escaping @Sendable () async -> YamiboClient) {
         self.makeClient = makeClient
     }
 
@@ -65,10 +63,7 @@ public struct YamiboAttachmentOriginalImageLoader: Sendable {
         ) else {
             throw YamiboAttachmentDownloadError.linkNotFound
         }
-        let original = YamiboImageSource(url: info.downloadURL, refererPageURL: source.refererPageURL)
-        let context = try await imageLoader.loadContext(for: original)
-        guard context.accountGeneration == client.requestContext.key.generation else { throw CancellationError() }
-        let data = try await imageLoader.data(for: original, context: context)
+        let data = try await client.fetchOriginalImage(info, referer: source.refererPageURL)
         guard Self.isImageData(data) else { throw YamiboAttachmentDownloadError.invalidImageData }
         try await client.requestContext.validate()
         try Task.checkCancellation()

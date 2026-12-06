@@ -433,7 +433,7 @@ public final class YamiboAppContext: Sendable {
     }
 
     public var attachmentOriginalImageLoader: YamiboAttachmentOriginalImageLoader {
-        YamiboAttachmentOriginalImageLoader(imageLoader: imagePipeline) { [self] in
+        YamiboAttachmentOriginalImageLoader { [self] in
             await makeClient(session: imageSession)
         }
     }

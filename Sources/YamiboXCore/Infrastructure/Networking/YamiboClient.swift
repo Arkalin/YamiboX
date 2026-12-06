@@ -80,15 +80,26 @@ struct YamiboClient: Sendable {
     }
 
     func fetchMobileAPIData(for route: YamiboRoute) async throws -> Data {
-        let url = route.url
-        var request = YamiboNetworkConfiguration.makeRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        var request = YamiboNetworkConfiguration.makeRequest(url: route.url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("application/json,text/javascript,*/*;q=0.8", forHTTPHeaderField: "Accept")
-        let result = try await perform(request, definition: route.requestDefinition, userAgent: nil,
+        return try await checkedData(request, definition: route.requestDefinition)
+    }
+
+    func fetchOriginalImage(_ info: YamiboAttachmentDownloadInfo, referer: URL?) async throws -> Data {
+        // Signed attachments are one-shot exports, not reusable reading images.
+        var request = YamiboNetworkConfiguration.makeRequest(url: info.downloadURL, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue("image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue(referer?.absoluteString, forHTTPHeaderField: "Referer")
+        return try await checkedData(request, definition: .navigation(request))
+    }
+
+    private func checkedData(_ request: URLRequest, definition: ForumRequestDefinition) async throws -> Data {
+        let result = try await perform(request, definition: definition, userAgent: nil,
                                        cancellationPolicy: .propagateCancellation, delegate: nil, bodyPolicy: nil)
         let statusCode = result.response.statusCode
         guard 200 ..< 300 ~= statusCode else {
             let error: YamiboError = statusCode == 401 ? .notAuthenticated : .invalidResponse(statusCode: statusCode)
-            throw LoadDiagnosticError.attaching(to: error, requestContext: url.absoluteString, httpStatus: statusCode)
+            throw LoadDiagnosticError.attaching(to: error, requestContext: request.url?.absoluteString, httpStatus: statusCode)
         }
         return result.data
     }
