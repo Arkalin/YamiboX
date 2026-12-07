@@ -9,16 +9,25 @@ struct ForumThreadSummaryRowView: View {
     let onThreadTap: () -> Void
     let onAuthorTap: (String, String?) -> Void
     var onReaderOverrideTap: ((YamiboThreadReaderOverride) -> Void)?
+    var rank: Int?
+    var showsAuthorAvatar = true
+    var extraMetric: ForumThreadSummaryMetric?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForumThreadSummaryMetaView(
-                authorName: thread.authorName,
-                authorID: thread.authorID,
-                authorAvatarURL: thread.authorAvatarURL,
-                lastActivityText: thread.lastActivityText,
-                onAuthorTap: onAuthorTap
-            )
+            HStack(spacing: 8) {
+                if let rank {
+                    ForumRankBadge(rank: rank)
+                }
+                ForumThreadSummaryMetaView(
+                    authorName: thread.authorName,
+                    authorID: thread.authorID,
+                    authorAvatarURL: thread.authorAvatarURL,
+                    showsAuthorAvatar: showsAuthorAvatar,
+                    lastActivityText: thread.lastActivityText,
+                    onAuthorTap: onAuthorTap
+                )
+            }
 
             Button(action: onThreadTap) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -35,7 +44,8 @@ struct ForumThreadSummaryRowView: View {
                     ForumThreadSummaryFooterView(
                         tag: thread.tag,
                         viewCount: thread.viewCount,
-                        replyCount: thread.replyCount
+                        replyCount: thread.replyCount,
+                        extraMetric: extraMetric
                     )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,6 +69,27 @@ struct ForumThreadSummaryRowView: View {
         .forumThreadReaderOverrideContextMenu(onSelect: onReaderOverrideTap)
         .accessibilityIdentifier("forum-thread-row-\(thread.tid)")
         .id(thread.tid)
+    }
+}
+
+struct ForumThreadSummaryMetric {
+    let systemImage: String
+    let value: Int
+    let accessibilityLabel: String
+}
+
+struct ForumRankBadge: View {
+    @Environment(\.forumTheme) private var theme
+    let rank: Int
+
+    var body: some View {
+        Text(verbatim: "\(rank)")
+            .font(.caption.monospacedDigit().weight(.bold))
+            .foregroundStyle(rank <= 3 ? Color.white : theme.secondaryText)
+            .frame(minWidth: 26, minHeight: 26)
+            .padding(.horizontal, rank >= 100 ? 4 : 0)
+            .background(rank <= 3 ? theme.prominentSurface : theme.selectedFill, in: Capsule())
+            .accessibilityLabel(L10n.string("forum.ranklist.rank_format", rank))
     }
 }
 
@@ -118,6 +149,7 @@ private struct ForumThreadSummaryMetaView: View {
     let authorName: String?
     let authorID: String?
     let authorAvatarURL: URL?
+    let showsAuthorAvatar: Bool
     let lastActivityText: String?
     let onAuthorTap: (String, String?) -> Void
 
@@ -129,7 +161,8 @@ private struct ForumThreadSummaryMetaView: View {
                 } label: {
                     ForumThreadSummaryAuthorView(
                         authorName: authorName,
-                        authorAvatarURL: authorAvatarURL
+                        authorAvatarURL: authorAvatarURL,
+                        showsAvatar: showsAuthorAvatar
                     )
                 }
                 .buttonStyle(.plain)
@@ -137,7 +170,8 @@ private struct ForumThreadSummaryMetaView: View {
             } else {
                 ForumThreadSummaryAuthorView(
                     authorName: authorName,
-                    authorAvatarURL: authorAvatarURL
+                    authorAvatarURL: authorAvatarURL,
+                    showsAvatar: showsAuthorAvatar
                 )
             }
 
@@ -155,11 +189,14 @@ private struct ForumThreadSummaryAuthorView: View {
     @Environment(\.forumTheme) private var theme
     let authorName: String?
     let authorAvatarURL: URL?
+    let showsAvatar: Bool
 
     var body: some View {
         HStack(spacing: 8) {
-            ForumAvatarView(url: authorAvatarURL, size: 26)
-                .accessibilityHidden(true)
+            if showsAvatar {
+                ForumAvatarView(url: authorAvatarURL, size: 26)
+                    .accessibilityHidden(true)
+            }
 
             if let authorName {
                 Text(authorName)
@@ -197,6 +234,7 @@ private struct ForumThreadSummaryFooterView: View {
     let tag: String?
     let viewCount: Int?
     let replyCount: Int?
+    let extraMetric: ForumThreadSummaryMetric?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -205,6 +243,10 @@ private struct ForumThreadSummaryFooterView: View {
             }
             if let replyCount {
                 Label(String(replyCount), systemImage: "bubble.right")
+            }
+            if let extraMetric {
+                Label(String(extraMetric.value), systemImage: extraMetric.systemImage)
+                    .accessibilityLabel(extraMetric.accessibilityLabel)
             }
 
             Spacer(minLength: 0)
