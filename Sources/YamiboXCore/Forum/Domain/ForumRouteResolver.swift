@@ -9,6 +9,7 @@ public enum ForumNavigationSource: String, Codable, Hashable, Sendable {
 public enum ForumResolvedRoute: Equatable, Hashable, Sendable {
     case home
     case tag(target: ForumTagTarget, page: Int)
+    case rankList(ForumRankListTarget)
     case board(fid: String, title: String?, page: Int?)
     case thread(URL)
     case userSpace(uid: String, name: String?)
@@ -40,6 +41,10 @@ public enum ForumRouteResolver {
 
         if let tag = tagRoute(from: resolvedURL) {
             return .tag(target: tag.target, page: tag.page)
+        }
+
+        if let rankList = ForumRankListTarget(url: resolvedURL) {
+            return .rankList(rankList)
         }
 
         if let board = boardRoute(from: resolvedURL) {
