@@ -8,6 +8,7 @@ public enum YamiboAppStorageKey {
     public static let novelDetailChapterLayout = "yamibox.novel.detail.chapter_layout"
     public static let mangaDetailChapterLayout = "yamibox.manga.detail.chapter_layout"
     public static let readerDefaultHighlightStyle = "yamibox.reader.default_highlight_style"
+    public static let forumRankListLastTarget = "yamibox.forum.ranklist.last_target"
 
     public static let resettable: [String] = [
         favoriteTagSortOrder,
@@ -15,6 +16,7 @@ public enum YamiboAppStorageKey {
         readerDefaultHighlightStyle,
         readerSearchHistory,
         novelDetailChapterLayout,
-        mangaDetailChapterLayout
+        mangaDetailChapterLayout,
+        forumRankListLastTarget
     ]
 }

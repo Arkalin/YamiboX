@@ -55,6 +55,7 @@ final class ForumRankListViewModel {
                 let result = try await repository.fetchRankList(target: requested)
                 guard !Task.isCancelled, generation == requestGeneration else { return }
                 page = result
+                ForumRankListLastTarget.set(requested)
             } catch {
                 guard !Task.isCancelled, generation == requestGeneration,
                       !LoadDiagnosticError.isCancellation(error) else { return }

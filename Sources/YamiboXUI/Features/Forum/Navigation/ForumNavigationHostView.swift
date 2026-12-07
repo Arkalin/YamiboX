@@ -46,7 +46,7 @@ public struct ForumNavigationHostView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        navigator.route(ForumRankListTarget.landing.url, source: .external, fromBrowserList: true)
+                        navigator.route(ForumRankListLastTarget.current().url, source: .external, fromBrowserList: true)
                     } label: {
                         Image(systemName: "trophy")
                     }
