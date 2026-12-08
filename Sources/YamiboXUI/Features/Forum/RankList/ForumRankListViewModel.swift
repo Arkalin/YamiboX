@@ -36,6 +36,7 @@ final class ForumRankListViewModel {
         generation += 1
         loadTask?.cancel()
         loadTask = nil
+        if isLoading, let page { target = page.target }
         isLoading = false
     }
 
