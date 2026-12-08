@@ -15,7 +15,8 @@ enum ForumRankListHTMLParser {
         let orderOptions = options(document.selectAll("#orderby a[href]")) { $0.hasClass("a") }
 
         var seen = Set<ForumRankListSubject>()
-        let entries = (tableEntries(in: document) + pollEntries(in: document) + memberEntries(in: document))
+        let entries = (tableEntries(in: document) + pollEntries(in: document)
+            + activityEntries(in: document) + memberEntries(in: document))
             .filter { seen.insert($0.subject).inserted }
 
         return ForumRankListPage(
@@ -97,7 +98,7 @@ enum ForumRankListHTMLParser {
                 details.append(joins)
             }
             if let summary = item.selectFirst(".c .xg1") {
-                details += pipeSeparatedTexts(in: summary)
+                details += separatedTexts(in: summary, isSeparator: isPipe)
             }
             return ForumRankListEntry(
                 rank: rank,
@@ -109,6 +110,62 @@ enum ForumRankListHTMLParser {
                 details: details
             )
         }
+    }
+
+    private static func activityEntries(in document: Document) -> [ForumRankListEntry] {
+        document.selectAll("table.acl tr").compactMap { row -> ForumRankListEntry? in
+            guard let rank = row.firstText(".ranks").flatMap(Int.init),
+                  let link = row.selectFirst("h4 a[href]"),
+                  let url = link.attrURL("href"),
+                  let tid = YamiboForumURLIdentity.threadID(from: url.absoluteString),
+                  let title = link.normalizedText().nilIfBlank else { return nil }
+            let authorLink = row.selectFirst("td.orgr p a[href]")
+            var details: [String] = []
+            if let address = row.selectFirst("td.addr") {
+                details += separatedTexts(in: address, isSeparator: isLineBreak)
+            }
+            if let schedule = row.selectFirst("p.mbn") {
+                details += scheduleTexts(in: schedule)
+            }
+            return ForumRankListEntry(
+                rank: rank,
+                subject: .thread(tid: tid),
+                title: title,
+                authorName: authorLink?.normalizedText().nilIfBlank,
+                authorID: authorLink?.attrURL("href").flatMap(YamiboForumURLIdentity.userID),
+                avatarURL: row.selectFirst("td.orgr .avt img")?.attrURL("src"),
+                metric: row.firstText("p.xg1").flatMap(labeledMetric(from:)),
+                details: details
+            )
+        }
+    }
+
+    private static func scheduleTexts(in schedule: Element) -> [String] {
+        let status = schedule.firstText(".xg1")
+        var time = schedule.normalizedText()
+        if let status, time.hasSuffix(status) {
+            time = String(time.dropLast(status.count))
+        }
+        if let colon = time.firstIndex(where: { $0 == ":" || $0 == "：" }),
+           !time[..<colon].contains(where: \.isNumber) {
+            time = String(time[time.index(after: colon)...])
+        }
+        return [status, time.htmlNormalized.nilIfBlank].compactMap { $0 }
+    }
+
+    private static func labeledMetric(from text: String) -> ForumRankListMetric? {
+        guard let match = HTMLTextExtractor.firstMatch(pattern: #"^(\D*?)\s*(\d+)$"#, in: text),
+              match.count >= 3,
+              let value = Int(match[2]) else { return nil }
+        return ForumRankListMetric(label: match[1].htmlNormalized, value: value)
+    }
+
+    private static func isPipe(_ element: Element) -> Bool {
+        element.hasClass("pipe")
+    }
+
+    private static func isLineBreak(_ element: Element) -> Bool {
+        element.tagName().lowercased() == "br"
     }
 
     private static func memberEntries(in document: Document) -> [ForumRankListEntry] {
@@ -142,12 +199,12 @@ enum ForumRankListHTMLParser {
         }
     }
 
-    private static func pipeSeparatedTexts(in element: Element) -> [String] {
+    private static func separatedTexts(in element: Element, isSeparator: (Element) -> Bool) -> [String] {
         var parts: [String] = []
         var current = ""
         for node in element.getChildNodes() {
             if let child = node as? Element {
-                if child.hasClass("pipe") {
+                if isSeparator(child) {
                     parts.append(current)
                     current = ""
                 } else {
