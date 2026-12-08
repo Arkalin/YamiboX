@@ -220,6 +220,7 @@ final class ForumDestinationNavigator {
             if fromBrowserList && browserUsesSplitNavigation { path = browserListPath }
             push(.board(fid: fid, title: entry.title, page: nil))
         case let .member(uid):
+            if fromBrowserList && browserUsesSplitNavigation { path = browserListPath }
             openUserSpace(uid: uid, name: entry.title)
         }
     }
