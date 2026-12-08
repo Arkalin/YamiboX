@@ -18,6 +18,9 @@ enum ForumRankListHTMLParser {
         let entries = (tableEntries(in: document) + pollEntries(in: document)
             + activityEntries(in: document) + memberEntries(in: document))
             .filter { seen.insert($0.subject).inserted }
+        guard !entries.isEmpty || isEmptyRankList(document) else {
+            throw YamiboError.parsingFailed(context: L10n.string("forum.ranklist.title"))
+        }
 
         return ForumRankListPage(
             target: target,
@@ -27,6 +30,11 @@ enum ForumRankListHTMLParser {
             entries: entries,
             notice: document.firstText(".notice")
         )
+    }
+
+    private static func isEmptyRankList(_ document: Document) -> Bool {
+        guard document.selectFirst(".ranks") == nil else { return false }
+        return document.selectFirst(".emp, .tl table, ul.el.pll, table.acl, .xld") != nil
     }
 
     private static func options(_ links: [Element], isSelected: (Element) -> Bool) -> [ForumRankListOption] {
