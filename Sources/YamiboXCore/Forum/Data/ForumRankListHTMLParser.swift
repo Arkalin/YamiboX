@@ -1,7 +1,7 @@
 import Foundation
 
 enum ForumRankListHTMLParser {
-    private static let statPattern = #"([^\s:：\d][^:：]*?)\s*[:：]\s*(\d+)"#
+    private static let statPattern = #"([^\s:：\d][^:：]*?)\s*[:：]\s*(\d+)(?:\s*([^\d\s:：]+)(?=\s*$))?"#
 
     static func parse(_ html: String, target: ForumRankListTarget) throws -> ForumRankListPage {
         try YamiboHTMLPageInspector.ensureReadable(html)
@@ -175,14 +175,15 @@ enum ForumRankListHTMLParser {
                   let uid = link.attrURL("href").flatMap(YamiboForumURLIdentity.userID),
                   let name = link.normalizedText().nilIfBlank else { return nil }
             var details: [String] = []
-            let statsElement = item.selectAll("dd p").first
-            let group = statsElement?.firstText("font")
+            let paragraphs = item.selectAll("dd p")
+            let group = paragraphs.compactMap { $0.firstText("font") }.first
             if let group { details.append(group) }
-            var stats = statsElement?.normalizedText() ?? ""
+            var stats = paragraphs.map { $0.normalizedText() }.joined(separator: " ").htmlNormalized
             if let group, stats.hasPrefix(group) { stats = String(stats.dropFirst(group.count)).htmlNormalized }
             let pairs = HTMLTextExtractor.matches(pattern: statPattern, in: stats).compactMap { match -> String? in
                 guard match.count >= 3 else { return nil }
-                return "\(match[1].htmlNormalized): \(match[2])"
+                let unit = match.count >= 4 ? " \(match[3])" : ""
+                return "\(match[1].htmlNormalized): \(match[2])\(unit)"
             }
             if !pairs.isEmpty {
                 details += pairs
