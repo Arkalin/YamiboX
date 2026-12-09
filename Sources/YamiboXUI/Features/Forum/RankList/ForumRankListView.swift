@@ -5,6 +5,7 @@ struct ForumRankListView: View {
     @Environment(\.forumTheme) private var theme
     @Environment(\.forumBlacklist) private var blacklist
     @State private var model: ForumRankListViewModel
+    @State private var scrollPosition = ScrollPosition(edge: .top)
     let onThreadTap: (ForumThreadSummary) -> Void
     let onThreadReaderOverrideTap: ((ForumThreadSummary, YamiboThreadReaderOverride) -> Void)?
     let onEntryTap: (ForumRankListEntry) -> Void
@@ -28,25 +29,24 @@ struct ForumRankListView: View {
         ForumKeyboardBrowser(threadIDs: visibleThreads.map(\.tid), onOpen: { id in
             if let thread = visibleThreads.first(where: { $0.tid == id }) { onThreadTap(thread) }
         }) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        Color.clear.frame(height: 0).id("ranklist-top")
-                        if let page = model.page {
-                            optionRow(page.typeOptions)
-                            optionRow(page.viewOptions)
-                            optionRow(page.filterOptions)
-                        }
-                        content
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    if let page = model.page {
+                        optionRow(page.typeOptions)
+                        optionRow(page.viewOptions)
+                        optionRow(page.filterOptions)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
+                    content
                 }
-                .refreshableWithTopIndicator(isRefreshing: model.isLoading && model.page != nil) {
-                    await model.refresh()
-                }
-                .onChange(of: model.target) { _, _ in proxy.scrollTo("ranklist-top", anchor: .top) }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
             }
+            .scrollPosition($scrollPosition)
+            .refreshableWithTopIndicator(isRefreshing: model.isLoading && model.page != nil) {
+                await model.refresh()
+            }
+            .onChange(of: model.target) { _, _ in scrollPosition.scrollTo(edge: .top) }
+            .onChange(of: model.page?.target) { _, _ in scrollPosition.scrollTo(edge: .top) }
         }
         .forumPageBackground()
         .tint(theme.accentText)
