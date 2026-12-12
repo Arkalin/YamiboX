@@ -44,6 +44,14 @@ public struct ForumNavigationHostView: View {
                     .accessibilityLabel(L10n.string("forum.home.search_placeholder"))
                     .keyboardShortcut("f", modifiers: .command)
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        navigator.route(ForumRankListLastTarget.current().url, source: .external, fromBrowserList: true)
+                    } label: {
+                        Image(systemName: "trophy")
+                    }
+                    .accessibilityLabel(L10n.string("forum.ranklist.title"))
+                }
             }
             .forumNavigationBarStyle()
         }

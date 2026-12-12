@@ -1,6 +1,7 @@
 import Foundation
 
-public actor ForumRepository: ForumHomePageLoading, ForumBoardPageLoading, ForumSearchPageLoading, ForumTagPageLoading {
+public actor ForumRepository: ForumHomePageLoading, ForumBoardPageLoading, ForumSearchPageLoading, ForumTagPageLoading,
+    ForumRankListLoading {
     private let client: YamiboClient
     private let cacheStore: ForumCacheStore
     private let now: @Sendable () -> Date
@@ -165,6 +166,19 @@ public actor ForumRepository: ForumHomePageLoading, ForumBoardPageLoading, Forum
             return try await fetchTagPage(target: target, page: 1)
         }
         return result
+    }
+
+    public func fetchRankList(target: ForumRankListTarget) async throws -> ForumRankListPage {
+        let html = try await client.fetchHTML(
+            for: .rankList(target),
+            userAgent: YamiboNetworkConfiguration.desktopTagUserAgent,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            cancellationPolicy: .propagateCancellation
+        )
+        try Task.checkCancellation()
+        return try LoadDiagnosticError.parsing(html: html, context: "ForumRankListHTMLParser.parse") {
+            try ForumRankListHTMLParser.parse(html, target: target)
+        }
     }
 
     private func saveHomeCompletingStartedWork(_ page: ForumHomePage) async throws {

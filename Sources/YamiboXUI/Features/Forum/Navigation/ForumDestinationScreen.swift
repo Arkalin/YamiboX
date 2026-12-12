@@ -53,6 +53,16 @@ struct ForumDestinationScreen: View {
             )
             .id(appModel.accountGeneration)
             .forumNavigationBarStyle()
+        case let .rankList(target):
+            ForumRankListView(
+                model: ForumRankListViewModel(target: target, dependencies: dependencies),
+                onThreadTap: { navigator.openThread($0, containingFid: $0.fid, fromBrowserList: fromBrowserList) },
+                onThreadReaderOverrideTap: navigator.threadReaderOverrideHandler(containingFid: nil, fromBrowserList: fromBrowserList),
+                onEntryTap: { navigator.openRankListEntry($0, fromBrowserList: fromBrowserList) },
+                onAuthorTap: { navigator.openUserSpace(uid: $0, name: $1) }
+            )
+            .id(appModel.accountGeneration)
+            .forumNavigationBarStyle()
         case let .search(fid):
             ForumSearchView(
                 model: ForumSearchViewModel(forumID: fid, dependencies: dependencies),

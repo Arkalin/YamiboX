@@ -57,6 +57,7 @@ public enum YamiboRoute: Sendable {
     case checkInPromotion(uid: String)
     case forumBlacklistDelete(url: URL)
     case tagPage(target: ForumTagTarget, page: Int)
+    case rankList(ForumRankListTarget)
     case contentUpdate(tid: String, authorID: String?, reverse: Bool)
     case postLocation(url: URL)
     case ratingReasons(url: URL)
@@ -71,7 +72,7 @@ public enum YamiboRoute: Sendable {
              .userSpaceFriendPage, .userSpaceAddFriendForm, .forumBlacklist,
              .userSpaceBlogEditor, .blog,
              .threadRateOptions, .threadRatingResults, .threadPostComment, .threadPollVoters,
-             .checkInPage, .tagPage, .contentUpdate, .postLocation, .ratingReasons:
+             .checkInPage, .tagPage, .rankList, .contentUpdate, .postLocation, .ratingReasons:
             return .read
         case let .thread(url, _, _):
             return .navigation(URLRequest(url: url))
@@ -136,6 +137,15 @@ public enum YamiboRoute: Sendable {
             return Self.makeURL(path: "/", queryItems: [.init(name: "fromuid", value: uid)])
         case let .tagPage(target, page):
             return target.url(page: page)
+        case let .rankList(target):
+            var items: [URLQueryItem] = [
+                .init(name: "mod", value: "ranklist"),
+                .init(name: "type", value: target.type.rawValue)
+            ]
+            if let view = target.view { items.append(.init(name: "view", value: view)) }
+            if let orderBy = target.orderBy { items.append(.init(name: "orderby", value: orderBy)) }
+            items.append(.init(name: "mobile", value: "no"))
+            return Self.makeURL(path: "/misc.php", queryItems: items)
         case let .contentUpdate(tid, authorID, reverse):
             var components = URLComponents(url: Self.threadByID(tid: tid, page: 1, authorID: authorID, reverse: reverse).url,
                                            resolvingAgainstBaseURL: false)!

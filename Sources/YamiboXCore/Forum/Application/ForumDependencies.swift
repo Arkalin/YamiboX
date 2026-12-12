@@ -31,6 +31,7 @@ public struct ForumDependencies: Sendable {
     public let makeHomeRepository: @Sendable () async -> any ForumHomePageLoading
     public let makeBoardRepository: @Sendable () async -> any ForumBoardPageLoading
     public let makeTagRepository: @Sendable () async -> any ForumTagPageLoading
+    public let makeRankListRepository: @Sendable () async -> any ForumRankListLoading
     public let makeSearchRepository: @Sendable () async -> any ForumSearchPageLoading
     public let makePageRepository: @Sendable () async -> any ForumPageLoading
     public let makeForumThreadReaderRepository: @Sendable () async -> any ForumThreadPageLoading
@@ -57,6 +58,7 @@ public struct ForumDependencies: Sendable {
         makeHomeRepository: @escaping @Sendable () async -> any ForumHomePageLoading,
         makeBoardRepository: @escaping @Sendable () async -> any ForumBoardPageLoading,
         makeTagRepository: @escaping @Sendable () async -> any ForumTagPageLoading,
+        makeRankListRepository: @escaping @Sendable () async -> any ForumRankListLoading,
         makeSearchRepository: @escaping @Sendable () async -> any ForumSearchPageLoading,
         makePageRepository: @escaping @Sendable () async -> any ForumPageLoading,
         makeForumThreadReaderRepository: @escaping @Sendable () async -> any ForumThreadPageLoading,
@@ -82,6 +84,7 @@ public struct ForumDependencies: Sendable {
         self.makeHomeRepository = makeHomeRepository
         self.makeBoardRepository = makeBoardRepository
         self.makeTagRepository = makeTagRepository
+        self.makeRankListRepository = makeRankListRepository
         self.makeSearchRepository = makeSearchRepository
         self.makePageRepository = makePageRepository
         self.makeForumThreadReaderRepository = makeForumThreadReaderRepository

@@ -100,7 +100,7 @@ final class ForumDestinationNavigator {
     var browserListPath: [ForumDestination] {
         Array(path.prefix { destination in
             switch destination {
-            case .home, .board, .search, .tag: true
+            case .home, .board, .search, .tag, .rankList: true
             default: false
             }
         })
@@ -168,6 +168,8 @@ final class ForumDestinationNavigator {
             }
         case let .tag(target, page):
             push(.tag(target: target, page: page))
+        case let .rankList(target):
+            push(.rankList(target))
         case let .board(fid, title, page):
             push(.board(fid: fid, title: title, page: page))
         case let .thread(threadURL):
@@ -203,6 +205,24 @@ final class ForumDestinationNavigator {
     func openBoard(_ board: ForumBoardSummary, fromBrowserList: Bool = false) {
         if fromBrowserList && browserUsesSplitNavigation { path = browserListPath }
         push(.board(fid: board.fid, title: board.name, page: nil))
+    }
+
+    func openRankListEntry(_ entry: ForumRankListEntry, fromBrowserList: Bool = false) {
+        switch entry.subject {
+        case let .thread(tid):
+            openThread(
+                YamiboRoute.threadByID(tid: tid, page: 1, authorID: nil, reverse: false).url,
+                title: entry.title,
+                containingFid: nil,
+                fromBrowserList: fromBrowserList
+            )
+        case let .board(fid):
+            if fromBrowserList && browserUsesSplitNavigation { path = browserListPath }
+            push(.board(fid: fid, title: entry.title, page: nil))
+        case let .member(uid):
+            if fromBrowserList && browserUsesSplitNavigation { path = browserListPath }
+            openUserSpace(uid: uid, name: entry.title)
+        }
     }
 
     func openSearch(fid: String?, fromBrowserList: Bool = false) {
